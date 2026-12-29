@@ -191,13 +191,15 @@ class Phone:
         )
         heard = []
         for item in items:
-            claim = self.again(
-                "POST", f"/api/news/{item['n']}/claim", json.dumps({"device": self.name}).encode()
-            )
-            if claim.status == 200:
+            if self.claim(item):
                 turn_id = turn_of_news(item)
                 heard.append(self.follow(turn_id, seconds))
         return heard
+
+    def claim(self, item: dict[str, Any]) -> bool:
+        """Say that this device is about to read a news item out. False when another one does."""
+        body = json.dumps({"device": self.name}).encode()
+        return self.again("POST", f"/api/news/{item['n']}/claim", body).status == 200
 
     def as_device(self, name: str, session: str = "") -> "Phone":
         """Another device on the same way."""

@@ -154,6 +154,10 @@ class Stage:
     def _news(self, seconds: float, options: dict[str, Any]) -> list[str]:
         """Read out all news, waiting `seconds` for it. `together_with`: a second device tries at the same moment."""
         devices = [self._device(options)]
+        if options.get("abandon"):
+            found = self._waiting_news(devices[0], seconds)
+            claimed = [devices[0].claim(item) for item in found]
+            return [] if any(claimed) else [f"nothing could be claimed, news: {len(found)}"]
         if other := options.get("together_with"):
             devices.append(self.phone.as_device(other))
         heard: list[Talk] = []
@@ -177,13 +181,16 @@ class Stage:
             )
         return wrong
 
+    def _waiting_news(self, phone: Phone, seconds: float) -> list[dict[str, Any]]:
+        reply = phone.again("GET", f"/api/news?after=0&wait={min(int(seconds), 20)}")
+        return list(reply.json.get("items", []))
+
     def _race(self, devices: list[Phone], item: dict[str, Any]) -> list[Talk]:
         """All devices claim the same item at once; whoever gets it reads it out."""
         won: list[Phone] = []
 
         def claim(phone: Phone) -> None:
-            body = json.dumps({"device": phone.name}).encode()
-            if phone.again("POST", f"/api/news/{item['n']}/claim", body).status == 200:
+            if phone.claim(item):
                 won.append(phone)
 
         threads = [threading.Thread(target=claim, args=(phone,)) for phone in devices]

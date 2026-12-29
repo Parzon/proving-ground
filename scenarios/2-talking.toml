@@ -228,3 +228,16 @@ steps = [
   { type = "yess", state = "confirm", answers = ["ceiling fan"], never = ["is on"], within = 10 },
   { count = "actions begun", is = 0, stays = 2 },
 ]
+
+[[scenario]]
+id = "device-takes-news-and-dies"
+title = "A device takes a result to read it out and goes dark: after twenty seconds another one gets it"
+services = ["voice"]
+steps = [
+  { say = "Bake a loaf of bread.", voice = "af_heart", state = "done" },
+  { news = 15, device = "iphone", abandon = true },
+  { news = 1, device = "tablet", items = 0 },
+  { pause = 20 },
+  { news = 2, device = "tablet", items = 1, answers = ["bread is baked"] },
+  { news = 1, device = "iphone", items = 0 },
+]

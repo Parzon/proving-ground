@@ -38,7 +38,7 @@ VERBS: dict[str, set[str]] = {
     "type": _ANSWER | _DEVICE,
     "silence": _ANSWER | _DEVICE,
     "press": _ANSWER | _DEVICE | {"times", "status"},
-    "news": {"items", "answers", "never", "within", "device", "together_with"},
+    "news": {"items", "answers", "never", "within", "device", "together_with", "abandon"},
     "look": _ANSWER | _DEVICE,
     # to the Apple Bridge
     "note": {"voice", "noise", "status", "times"},

@@ -1,5 +1,6 @@
 """Start, kill and restart the programs under test, each behind the fence."""
 
+import contextlib
 import os
 import signal
 import subprocess
@@ -12,6 +13,16 @@ from pathlib import Path
 
 START_SECONDS = 45.0
 STOP_SECONDS = 10.0
+
+
+def descendants(number: int) -> list[int]:
+    """The process ids of everything that this process has started, and what that has started."""
+    found: list[int] = []
+    for path in Path(f"/proc/{number}/task").glob("*/children"):
+        with contextlib.suppress(OSError):
+            for child in path.read_text().split():
+                found += [int(child), *descendants(int(child))]
+    return found
 
 
 class ProgramError(Exception):
@@ -97,8 +108,13 @@ class Program:
             return False
 
     def kill(self) -> None:
-        """End it and all it has started without any warning, as a power cut does."""
+        """End it and all it has started without any warning, as a power cut does. What it has started may have a
+        process group of its own, so everything below it is looked up first."""
+        below = descendants(self._process.pid) if self._process else []
         self._end(signal.SIGKILL)
+        for number in below:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(number, signal.SIGKILL)
 
     def stop(self) -> None:
         """Ask it to end, as systemd does; by force when it does not."""

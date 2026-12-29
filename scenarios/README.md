@@ -24,7 +24,7 @@ Optional for a scenario: `agents` (ids that the orchestrator must know, otherwis
 | `type` | The same as text |
 | `silence` | A recording in which nobody speaks |
 | `press` | The button `yes`, `no` or `stop` for the last turn; `times = 3` presses at once |
-| `news` | Reads out what is new, waiting so many seconds; `items` says how many there must be; `together_with = "watch"`: a second device wants to read the same |
+| `news` | Reads out what is new, waiting so many seconds; `items` says how many there must be; `together_with = "watch"`: a second device wants to read the same; `abandon = true`: takes it and then goes dark |
 | `look` | Follows the last turn once more |
 
 `device` and `session` say who speaks where; `listens = false`: the phone is put away and plays nothing; `follow = false`: go on without waiting for the answer; `spoke_ago = 8.0`: the speech began 8 seconds before it was sent.
