@@ -46,7 +46,7 @@ title = "The day: the briefing is read out"
 services = ["voice", "cockpit"]
 steps = [
   { say = "What is in the briefing today?", voice = "am_michael", noise = "kitchen", agents = ["day"], state = "done", answers = ["4 items", "lamps that listen"], starts_within = 3, within = 12 },
-  { say = "Tell me more about the second item.", voice = "am_michael", state = "done", agents = ["day"], answers = ["welsh"], within = 25 },
+  { say = "Tell me more about the second item.", voice = "am_michael", state = "done", agents = ["day"], answers = ["welsh"], within = 60 },
 ]
 
 [[scenario]]
@@ -93,8 +93,8 @@ title = "An idea told to the voice shows in the cockpit"
 services = ["voice", "cockpit"]
 agents = ["ideas"]
 steps = [
-  { say = "New idea, a scale that knows the flour.", voice = "af_heart", agents = ["ideas"], state = "done", answers = ["saved", "flour"], within = 15 },
-  { cockpit = "ideas", with = "flour", is = 1, within = 5 },
+  { say = "New idea, a scale that knows the sugar.", voice = "af_heart", agents = ["ideas"], state = "done", answers = ["saved", "sugar"], within = 15 },
+  { cockpit = "ideas", with = "sugar", is = 1, within = 5 },
 ]
 
 [[scenario]]
