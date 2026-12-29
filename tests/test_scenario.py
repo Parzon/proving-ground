@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from proving_ground.acting import Stage
-from proving_ground.scenario import VERBS, ScenarioError, read_scenarios
+from proving_ground.scenario import VERBS, ScenarioError, Step, read_scenarios
 
 REAL = Path(__file__).parent.parent / "scenarios"
 
@@ -59,3 +59,8 @@ def test_a_scenario_is_read_with_its_steps(tmp_path):
 def test_a_mistake_is_named(tmp_path, text, names):
     with pytest.raises(ScenarioError, match=names):
         read(tmp_path, text)
+
+
+def test_a_long_step_is_shown_short_so_that_the_reason_can_be_read():
+    assert str(Step("say", "Hello.")) == "say 'Hello.'"
+    assert len(str(Step("choices", ["a sentence"] * 50))) < 100

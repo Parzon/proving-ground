@@ -205,13 +205,15 @@ id = "installed-choices"
 title = "With the owner's own list of agents every sentence goes where it belongs"
 registry = "installed"
 services = ["voice", "cockpit"]
-guests = ["the-tutor", "second-brain", "content-engine", "meeting-notes", "studio", "orchestrator-app"]
+guests = ["the-tutor", "second-brain", "content-engine", "meeting-notes", "studio", "orchestrator-app", "briefing"]
 seconds = 400
 uses_model = true
 steps = [
   { choices = [
     ["Good morning", "day"],
-    ["What is in the briefing today?", "day"],
+    ["What is in the briefing today?", "briefing"],
+    ["Tell me more about the second one", "briefing"],
+    ["Which wonder films are there?", "wonder"],
     ["What is waiting for me?", "day"],
     ["What waits for my approval?", "content"],
     ["Diary entry, the backup took nine minutes today", "content"],
@@ -238,4 +240,15 @@ steps = [
     ["Thank you", ""],
     ["How is the night shift doing and what is waiting for me?", "night-shift+day"],
   ] },
+]
+
+[[scenario]]
+id = "installed-briefing"
+title = "With the owner's own list: the briefing is read, one entry of it in more detail, and good morning still gives the day"
+registry = "installed"
+guests = ["briefing"]
+steps = [
+  { say = "What is in the briefing today?", voice = "am_michael", agents = ["briefing"], state = "done", answers = ["lamps that listen"], never = ["no module", "traceback"], within = 20 },
+  { say = "Tell me more about the second one.", voice = "am_michael", agents = ["briefing"], state = "done", answers = ["welsh"], within = 30 },
+  { say = "Good morning!", voice = "af_heart", agents = ["day"], state = "done", answers = ["piano teacher"], within = 20 },
 ]
