@@ -64,7 +64,12 @@ def try_scenario(
 def _with(result: Result, state: str, attempt: Attempt) -> Result:
     seconds = round(attempt.seconds, 1)
     return replace(
-        result, state=state, problems=attempt.problems, seconds=seconds, times=attempt.times, folder=attempt.folder
+        result,
+        state=state,
+        problems=attempt.problems,
+        seconds=seconds,
+        times=attempt.times,
+        folder=attempt.folder,
     )
 
 
@@ -92,7 +97,9 @@ def perform(scenario: Scenario, settings: Settings, builds: Mapping[str, Build],
             problems = _play(stage, scenario, began)
             problems += _always(stage, sound)
     except (SoundError, ProgramError, OSError) as error:
-        return Attempt((f"{type(error).__name__}: {error}",), time.monotonic() - began, (), folder, is_spoilt=True)
+        return Attempt(
+            (f"{type(error).__name__}: {error}",), time.monotonic() - began, (), folder, is_spoilt=True
+        )
     return Attempt(tuple(problems), time.monotonic() - began, _times(stage), folder)
 
 
@@ -144,7 +151,9 @@ def _times(stage: Stage) -> tuple[tuple[str, float, float], ...]:
         if talk.first_sound is None or talk.first_answer is None or "decided" not in marks:
             continue
         by_model = marks["decided"] - marks.get("heard", 0) > 400
-        found.append(("model" if by_model else "at once", round(talk.first_sound, 2), round(talk.first_answer, 2)))
+        found.append(
+            ("model" if by_model else "at once", round(talk.first_sound, 2), round(talk.first_answer, 2))
+        )
     return tuple(found)
 
 

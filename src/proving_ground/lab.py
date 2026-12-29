@@ -21,12 +21,23 @@ from proving_ground.settings import Settings
 from proving_ground.snapshot import Build
 from proving_ground.world import World, build
 
-SERVICES = {"voice": "orchestrator", "bridge": "home-inbox", "cockpit": "flight-deck", "recorder": "flight-recorder"}
-"""What scenarios call a service, and the project it belongs to."""
+SERVICES = {
+    "voice": "orchestrator",
+    "bridge": "home-inbox",
+    "cockpit": "flight-deck",
+    "recorder": "flight-recorder",
+}
+"""What scenarios call a service, and the project it belongs to; those that others need stand last and start first.
+Without a "speech" of its own a house uses the live speech service, which keeps nothing."""
 
 LINKS = ("model", "speech", "phone")
 OWN_SOURCE = Path(__file__).resolve().parent.parent
-QUIET = {"CUDA_VISIBLE_DEVICES": "", "OMP_NUM_THREADS": "2", "PYTHONDONTWRITEBYTECODE": "1", "LANG": "C.UTF-8"}
+QUIET = {
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "2",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "LANG": "C.UTF-8",
+}
 
 
 @dataclass(frozen=True)
@@ -48,11 +59,9 @@ class Lab:
         self.zone = ZoneInfo(settings.time_zone)
         self.shift = clock_shift(datetime.now(ZoneInfo(order.clock_zone or settings.time_zone)), order.clock)
         self.world: World = build(Path(tempfile.mkdtemp(prefix="proving-ground-")), self.now())
-        self.links = {
-            "model": Link(settings.model_port, most_posts=1),
-            "speech": Link(settings.speech_port),
-        }
-        self.ports = {name: free_port() for name in ("voice", "bridge", "cockpit")}
+        self.ports = {name: free_port() for name in ("voice", "bridge", "cockpit", "speech")}
+        speech = self.ports["speech"] if "speech" in order.services else settings.speech_port
+        self.links = {"model": Link(settings.model_port, most_posts=1), "speech": Link(speech)}
         self.links["phone"] = Link(self.ports["voice"])
         self.token = ""
         self.programs: dict[str, Program] = {}
@@ -89,7 +98,12 @@ class Lab:
     def _environment(self, build: Build, **more: str) -> dict[str, str]:
         path = f"{Path(build.python).parent}:{self.world.bin}:/usr/bin:/bin"
         nowhere = {"XDG_RUNTIME_DIR": str(self.world.tmp), "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nowhere"}
-        base = {"HOME": str(self.world.home), "TMPDIR": str(self.world.tmp), "PATH": path, "TZ": self.settings.time_zone}
+        base = {
+            "HOME": str(self.world.home),
+            "TMPDIR": str(self.world.tmp),
+            "PATH": path,
+            "TZ": self.settings.time_zone,
+        }
         own = {"PYTHONPATH": f"{build.source}:{OWN_SOURCE}", "PROVING_ACTIONS": str(self.world.actions)}
         return {**QUIET, **base, **nowhere, **own, **self._clock(), **more}
 
@@ -113,7 +127,9 @@ class Lab:
         )
         return Fence(read, (self.world.root,), tuple(connect), tuple(listen))
 
-    def _program(self, name: str, arguments: Sequence[str], connect: Sequence[int], path: str = "") -> Program:
+    def _program(
+        self, name: str, arguments: Sequence[str], connect: Sequence[int], path: str = ""
+    ) -> Program:
         build = self.builds[SERVICES[name]]
         port = self.ports.get(name)
         module = SERVICES[name].replace("-", "_")
@@ -165,11 +181,18 @@ class Lab:
             "speech": {"transcribe": [str(world.bin / "cpu-voice"), "transcribe"]},
         }
         path = world.settings / "bridge.toml"
-        _write_toml(path, tables, '[[rule]]\nword = "idea"\nto = "ideas"\n[[rule]]\nkind = "link"\nto = "reading-list"\n')
+        _write_toml(
+            path,
+            tables,
+            '[[rule]]\nword = "idea"\nto = "ideas"\n[[rule]]\nkind = "link"\nto = "reading-list"\n',
+        )
         reach = [self.links["model"].port, self.settings.speech_port]
         program = self._program("bridge", ["serve", "--config", str(path)], reach, "/health")
         program.fence = Fence(
-            (*program.fence.read, *self.settings.speech_program), program.fence.write, tuple(reach), program.fence.listen
+            (*program.fence.read, *self.settings.speech_program),
+            program.fence.write,
+            tuple(reach),
+            program.fence.listen,
         )
         self.token = self._new_token(program, path)
         return program
@@ -214,6 +237,12 @@ class Lab:
         zone = ["--zone", self.settings.time_zone]
         return self._program("recorder", [*zone, "watch", "--queues", str(self.world.queues)], ())
 
+    def _speech(self) -> Program:
+        program = self._program("speech", ["serve", "--port", str(self.ports["speech"])], (), "/health")
+        program.command = ["taskset", "-c", "0-3", *program.command]
+        program.environment = {**program.environment, "CPU_VOICE_MODELS": f"{self.settings.models}/cpu-voice"}
+        return program
+
     # Commands that the programs call by name
 
     def _write_commands(self) -> None:
@@ -224,7 +253,10 @@ class Lab:
             self._command("recorder", words)
         self._command("nightshift", f"exec /usr/bin/python3 {self.settings.nightshift}")
         speech = self.settings.speech_program[0]
-        self._command("cpu-voice", f"CPU_VOICE_MODELS={self.settings.models}/cpu-voice exec {speech}/.venv/bin/cpu-voice")
+        self._command(
+            "cpu-voice",
+            f"CPU_VOICE_MODELS={self.settings.models}/cpu-voice exec {speech}/.venv/bin/cpu-voice",
+        )
 
     def _command(self, name: str, words: str) -> None:
         path = self.world.bin / name
@@ -236,7 +268,11 @@ class Lab:
         environment = {**self._environment(build), "PYTHONPATH": str(OWN_SOURCE)}
         with (self.world.logs / "commands.log").open("ab") as log:
             return subprocess.Popen(
-                self._fence().command(command), env=environment, stdout=log, stderr=log, start_new_session=True
+                self._fence().command(command),
+                env=environment,
+                stdout=log,
+                stderr=log,
+                start_new_session=True,
             )
 
     def _url(self, link: str) -> str:

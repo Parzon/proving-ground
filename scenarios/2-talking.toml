@@ -197,3 +197,34 @@ steps = [
   { count = "stopped queues", with = "garden", is = 1 },
   { cockpit = "queues", with = "garden \"stopped\": true", is = 1, within = 5 },
 ]
+
+[[scenario]]
+id = "short-answers-are-understood"
+title = "\"Yes\" and \"No\" alone are understood, from five voices in three kinds of noise"
+services = ["speech"]
+seconds = 200
+steps = [
+  { words = "Yes.", understood_as = "yes|yeah|yep|yes,? yes", at_least = 14 },
+  { words = "No.", understood_as = "no|nope|no,? no", at_least = 14 },
+]
+
+[[scenario]]
+id = "short-commands-are-understood"
+title = "\"Stop\", \"More\" and \"Quiet\" alone are understood"
+services = ["speech"]
+seconds = 200
+steps = [
+  { words = "Quiet.", understood_as = "quiet", at_least = 14 },
+  { words = "Stop.", understood_as = "stop", at_least = 14 },
+  { words = "More.", understood_as = "more", at_least = 14 },
+]
+
+[[scenario]]
+id = "unclear-answer-is-asked-again"
+title = "What comes after a question is neither yes nor no: asked once more, and nothing is done"
+services = ["voice"]
+steps = [
+  { say = "Turn on the ceiling fan.", voice = "af_heart", state = "confirm" },
+  { type = "yess", state = "confirm", answers = ["ceiling fan"], never = ["is on"], within = 10 },
+  { count = "actions begun", is = 0, stays = 2 },
+]

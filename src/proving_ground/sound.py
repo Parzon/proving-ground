@@ -18,7 +18,9 @@ VOICES = ("af_heart", "af_bella", "am_michael", "bf_emma", "bm_george")
 NOISES = {"quiet": 0.0, "room": 0.012, "kitchen": 0.04}
 """How loud the pink noise behind the voice is; a voice is about 0.1. "television" puts another voice behind it."""
 
-TELEVISION = "And now the weather. Rain in the west, and in the evening some wind from the sea, with ten degrees."
+TELEVISION = (
+    "And now the weather. Rain in the west, and in the evening some wind from the sea, with ten degrees."
+)
 SECONDS = 60.0
 
 
@@ -42,7 +44,12 @@ class Sound:
         if not path.exists():
             self.folder.mkdir(parents=True, exist_ok=True)
             behind = self.speak(TELEVISION, "bm_george" if voice != "bm_george" else "af_bella")
-            self._mix(self.speak(text, voice), behind if noise == "television" else b"", NOISES.get(noise, 0.0), path)
+            self._mix(
+                self.speak(text, voice),
+                behind if noise == "television" else b"",
+                NOISES.get(noise, 0.0),
+                path,
+            )
         return path.read_bytes()
 
     def silence(self, seconds: float = 1.5) -> bytes:
@@ -82,7 +89,12 @@ class Sound:
                 inputs += ["-i", str(back)]
                 second = "[1]volume=0.25[b]"
             else:
-                inputs += ["-f", "lavfi", "-i", f"anoisesrc=color=pink:amplitude={noise or 0.0001}:sample_rate=48000"]
+                inputs += [
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    f"anoisesrc=color=pink:amplitude={noise or 0.0001}:sample_rate=48000",
+                ]
                 second = "[1]anull[b]"
             mix = f"[0]adelay=250:all=1,apad=pad_dur=0.3[a];{second};[a][b]amix=duration=first:normalize=0"
             _ffmpeg([*inputs, "-filter_complex", mix], path)
@@ -90,8 +102,24 @@ class Sound:
 
 def _ffmpeg(arguments: list[str], path: Path) -> None:
     being_made = path.with_name(f".{path.name}.part.m4a")
-    command = ["ffmpeg", "-v", "error", "-y", *arguments, "-ac", "1", "-ar", "48000", "-c:a", "aac", "-b:a", "64k"]
-    done = subprocess.run([*command, str(being_made)], capture_output=True, text=True, timeout=60, check=False)
+    command = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-y",
+        *arguments,
+        "-ac",
+        "1",
+        "-ar",
+        "48000",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "64k",
+    ]
+    done = subprocess.run(
+        [*command, str(being_made)], capture_output=True, text=True, timeout=60, check=False
+    )
     if done.returncode:
         raise SoundError(f"ffmpeg: {done.stderr.strip()[-200:]}")
     being_made.rename(path)
@@ -99,7 +127,23 @@ def _ffmpeg(arguments: list[str], path: Path) -> None:
 
 _NUMBERS = {
     word: str(number)
-    for number, word in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())
+    for number, word in enumerate(
+        [
+            "zero",
+            "one",
+            "two",
+            "three",
+            "four",
+            "five",
+            "six",
+            "seven",
+            "eight",
+            "nine",
+            "ten",
+            "eleven",
+            "twelve",
+        ]
+    )
 }
 
 
@@ -112,4 +156,6 @@ def words_of(text: str) -> list[str]:
 def likeness(said: str, heard: str) -> float:
     """1.0 when the same words were heard as were said, 0.0 when none was. Compares letters, because a recogniser
     writes names in its own way."""
-    return difflib.SequenceMatcher(None, "".join(words_of(said)), "".join(words_of(heard)), autojunk=False).ratio()
+    return difflib.SequenceMatcher(
+        None, "".join(words_of(said)), "".join(words_of(heard)), autojunk=False
+    ).ratio()

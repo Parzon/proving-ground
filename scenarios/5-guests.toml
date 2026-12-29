@@ -1,0 +1,27 @@
+# The projects that are still being built. Each scenario waits until the orchestrator knows the agent.
+group = "new projects"
+
+[[scenario]]
+id = "tutor-asks-and-listens"
+title = "The Tutor asks a question, and the next sentence goes to it as the answer"
+agents = ["tutor"]
+steps = [
+  { say = "Quiz me.", voice = "af_heart", agents = ["tutor"], answers = ["\\?"], within = 20 },
+  { say = "I do not know.", voice = "af_heart", agents = ["tutor"], within = 20 },
+]
+
+[[scenario]]
+id = "light-off"
+title = "Jarvis switches a lamp off, or says that it cannot reach the home; it never claims what is not so"
+agents = ["home"]
+steps = [
+  { say = "Turn off the bedroom light.", voice = "am_michael", agents = ["home"], state = "done|failed", within = 15 },
+]
+
+[[scenario]]
+id = "diary-entry"
+title = "A diary entry for the content engine is taken once"
+agents = ["content"]
+steps = [
+  { say = "Diary entry, the backup test took fourteen minutes today.", voice = "bf_emma", agents = ["content"], state = "done", within = 20 },
+]

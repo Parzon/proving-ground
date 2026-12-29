@@ -94,7 +94,7 @@ def _write_json(path: Path, value: Any) -> None:
 def _project(number: int, title: str, status: str, verdict: str, pitch: str) -> dict[str, Any]:
     ratings = {"feasibility": 4, "daily_use": 4, "cool": 4, "gpu_use": 1, "difficulty": 2}
     costs = {"cost_usd_to_start": 0, "cost_usd_full": 40}
-    links = {"needs": [], "works_with": [], "checks_before_acting": [], "repo": None}
+    links: dict[str, Any] = {"needs": [], "works_with": [], "checks_before_acting": [], "repo": None}
     more = {"phase1_needs_purchase": False, "last_full_review": "2026-12-01", "pitch": pitch}
     folder = "3-start-today-no-purchase"
     where = {"folder": folder, "file": f"{folder}/{number:02}.md"}
@@ -128,7 +128,9 @@ def _write_queue(folder: Path, done: int, total: int, now: datetime) -> None:
     for number in range(1, done + 1):
         at = now - timedelta(hours=2) + timedelta(minutes=number)
         for event in ("start", "ok"):
-            lines.append(json.dumps({"t": f"{at:%Y-%m-%d %H:%M:%S}", "ev": event, "task": f"T{number}", "n": 1}))
+            lines.append(
+                json.dumps({"t": f"{at:%Y-%m-%d %H:%M:%S}", "ev": event, "task": f"T{number}", "n": 1})
+            )
     (folder / "journal.jsonl").write_text("\n".join(lines) + "\n")
 
 

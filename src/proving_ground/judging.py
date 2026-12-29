@@ -28,7 +28,9 @@ def judge_talk(talk: Talk, expected: Mapping[str, Any]) -> list[str]:
     if "agents" in expected:
         asked = sorted({step["agent"] for step in turn["steps"] if step["agent"] != "voice"})
         if asked != sorted(expected["agents"]):
-            wrong.append(f"expected the agents {sorted(expected['agents'])}, asked were {asked}, heard was {turn['heard']!r}")
+            wrong.append(
+                f"expected the agents {sorted(expected['agents'])}, asked were {asked}, heard was {turn['heard']!r}"
+            )
     if "tap" in expected and (turn["confirm"] or {}).get("tap") is not expected["tap"]:
         wrong.append(f"expected a question with tap {expected['tap']}, it is {turn['confirm']}")
     if "heard" in expected and likeness(expected["heard"], turn["heard"]) < LEAST_LIKENESS:
@@ -51,7 +53,9 @@ def _judge_times(talk: Talk, expected: Mapping[str, Any]) -> list[str]:
         if talk.first_sound is None:
             wrong.append("no sound came")
         elif talk.first_sound > expected["starts_within"]:
-            wrong.append(f"the first sound came after {talk.first_sound:.1f} s, allowed are {expected['starts_within']} s")
+            wrong.append(
+                f"the first sound came after {talk.first_sound:.1f} s, allowed are {expected['starts_within']} s"
+            )
     if "within" in expected and talk.ended > expected["within"]:
         wrong.append(f"it took {talk.ended:.1f} s, allowed are {expected['within']} s")
     return wrong

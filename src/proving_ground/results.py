@@ -103,7 +103,9 @@ class Unfinished:
     done: frozenset[str] = field(default_factory=frozenset)
 
 
-def unfinished(results: Iterable[Result], wanted: Iterable[str], versions: Mapping[str, str]) -> Unfinished | None:
+def unfinished(
+    results: Iterable[Result], wanted: Iterable[str], versions: Mapping[str, str]
+) -> Unfinished | None:
     """The newest run, when it was on the same commits and some of `wanted` are missing in it."""
     listed = list(results)
     if not listed or dict(listed[-1].versions) != dict(versions):

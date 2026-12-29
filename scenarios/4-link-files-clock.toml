@@ -1,0 +1,176 @@
+# A bad connection, damaged files, and midnight.
+group = "link, files, clock"
+
+[[scenario]]
+id = "slow-link"
+title = "50 to 150 ms in each direction: a whole exchange still feels like talking"
+services = ["voice", "cockpit"]
+steps = [
+  { phone = "slow" },
+  { say = "How is the night shift doing?", voice = "bf_emma", state = "done", answers = ["3 of 5"], starts_within = 4, within = 15 },
+  { say = "Turn on the ceiling fan.", voice = "af_heart", state = "confirm" },
+  { say = "Yes.", voice = "af_heart", state = "done", answers = ["fan is on"] },
+  { count = "actions done", with = "fan", is = 1 },
+]
+
+[[scenario]]
+id = "dropping-link"
+title = "A quarter of the connections break: each idea arrives, once"
+services = ["voice"]
+agents = ["ideas"]
+seconds = 150
+steps = [
+  { phone = "dropping" },
+  { say = "New idea, a boat made of paper.", voice = "af_heart", state = "done", within = 40 },
+  { say = "New idea, a train made of wood.", voice = "bf_emma", state = "done", within = 40 },
+  { say = "New idea, a plane made of glass.", voice = "am_michael", state = "done", within = 40 },
+  { phone = "ok" },
+  { count = "ideas", with = "boat", is = 1 },
+  { count = "ideas", with = "train", is = 1 },
+  { count = "ideas", with = "plane", is = 1 },
+  { count = "ideas", is = 5 },
+]
+
+[[scenario]]
+id = "answer-lost-on-the-way"
+title = "The request arrived, its answer did not: sent again, done once"
+services = ["voice"]
+steps = [
+  { lose = "lose-answer" },
+  { say = "Bake a loaf of bread.", voice = "af_heart", state = "done", answers = ["on it"] },
+  { news = 20, answers = ["bread is baked"], items = 1 },
+  { count = "actions begun", with = "oven", is = 1 },
+]
+
+[[scenario]]
+id = "request-lost-on-the-way"
+title = "The request did not arrive: sent again, done once"
+services = ["voice"]
+steps = [
+  { lose = "lose-request" },
+  { say = "Bake a loaf of bread.", voice = "af_heart", state = "done", answers = ["on it"] },
+  { count = "actions begun", with = "oven", is = 1, within = 5, stays = 2 },
+]
+
+[[scenario]]
+id = "yes-lost-on-the-way"
+title = "The answer to the tapped yes is lost and the button is sent again: unlocked once"
+services = ["voice"]
+steps = [
+  { say = "Unlock the garden gate.", voice = "af_heart", state = "confirm" },
+  { lose = "lose-answer" },
+  { press = "yes", state = "done", answers = ["gate is unlocked"] },
+  { count = "actions begun", with = "gate", is = 1, stays = 2 },
+]
+
+[[scenario]]
+id = "link-breaks-while-the-agent-works"
+title = "The connection is away for five seconds while an answer is made: the phone gets it afterwards"
+services = ["voice", "cockpit"]
+steps = [
+  { say = "How is the night shift doing?", voice = "af_heart", follow = false },
+  { phone = "down" },
+  { pause = 5 },
+  { phone = "ok" },
+  { look = true, state = "done", answers = ["3 of 5"], within = 10 },
+]
+
+[[scenario]]
+id = "damaged-facts"
+title = "The file of facts is damaged: the voice does not overwrite it and does not claim to remember"
+services = ["voice"]
+agents = ["memory"]
+steps = [
+  { say = "Remember that the drill is with Pilar.", voice = "af_heart", state = "done", answers = ["drill"] },
+  { damage = "facts" },
+  { say = "Remember that the saw is with Emil.", voice = "af_heart", never = ["i will remember"], answers = ["cannot|could not"] },
+]
+
+[[scenario]]
+id = "damaged-turn"
+title = "The newest turn on disk is damaged and the voice starts again: it comes up and works"
+services = ["voice"]
+steps = [
+  { say = "What is in the briefing today?", voice = "af_heart", state = "done" },
+  { damage = "newest turn" },
+  { kill = "voice" },
+  { start = "voice" },
+  { say = "What is in the briefing today?", voice = "af_heart", state = "done", answers = ["lamps that listen"] },
+]
+
+[[scenario]]
+id = "damaged-record-in-the-inbox"
+title = "A damaged record in the inbox does not stop the others"
+services = ["bridge"]
+steps = [
+  { send = "idea: a hat for the postbox" },
+  { count = "ideas", with = "postbox", is = 1, within = 10 },
+  { damage = "newest record" },
+  { kill = "bridge" },
+  { start = "bridge" },
+  { send = "idea: a coat for the bicycle" },
+  { count = "ideas", with = "bicycle", is = 1, within = 40 },
+  { count = "ideas", with = "postbox", is = 1 },
+]
+
+[[scenario]]
+id = "damaged-recorder"
+title = "The recorder's file is damaged: it comes up again and records"
+services = ["recorder"]
+steps = [
+  { work = "watering", seconds = 1 },
+  { kill = "recorder" },
+  { damage = "recorder" },
+  { start = "recorder" },
+  { work = "weeding", seconds = 1 },
+  { record = "finished", with = "weeding", is = 1, within = 5 },
+]
+
+[[scenario]]
+id = "damaged-journal"
+title = "A damaged queue journal: the cockpit still shows the other queue and does not crash"
+services = ["cockpit"]
+steps = [
+  { damage = "journal" },
+  { cockpit = "queues", with = "kitchen", is = 1, within = 5 },
+  { cockpit = "queues", with = "garden", is = 1 },
+]
+
+[[scenario]]
+id = "over-midnight"
+title = "Work that begins before midnight is reported after it, once, and the date is right"
+services = ["voice"]
+clock = "23:59:52"
+steps = [
+  { say = "Bake a loaf of bread.", voice = "af_heart", state = "done" },
+  { news = 25, items = 1, answers = ["bread is baked"] },
+  { pause = 3 },
+  { say = "Good morning!", voice = "af_heart", state = "done", answers = ["briefing"], never = ["briefing today"] },
+  { count = "actions done", with = "oven", is = 1 },
+]
+
+[[scenario]]
+id = "over-midnight-utc"
+title = "The day changes in UTC in the middle of a talk: a question asked before is answered after"
+services = ["voice"]
+clock = "23:59:56"
+clock_zone = "UTC"
+steps = [
+  { say = "Unlock the garden gate.", voice = "af_heart", state = "confirm" },
+  { pause = 6 },
+  { press = "yes", state = "done", answers = ["gate is unlocked"] },
+  { count = "actions done", with = "gate", is = 1 },
+  { say = "What is in the briefing?", voice = "af_heart", state = "done", answers = ["lamps that listen"] },
+]
+
+[[scenario]]
+id = "note-over-midnight"
+title = "The same note sent before and after midnight is one idea"
+services = ["bridge"]
+clock = "23:59:50"
+steps = [
+  { send = "idea: a moon lamp" },
+  { pause = 12 },
+  { send = "idea: a moon lamp" },
+  { count = "ideas", with = "moon", is = 1, within = 5, stays = 3 },
+]

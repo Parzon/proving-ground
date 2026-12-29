@@ -39,6 +39,7 @@ VERBS: dict[str, set[str]] = {
     "cockpit": _COUNT,
     "jobs": _COUNT,
     "record": _COUNT,
+    "words": {"understood_as", "at_least"},
     # trouble
     "kill": set(),
     "start": set(),
@@ -124,16 +125,24 @@ def _scenario(entry: dict[str, Any], group: str, file: str) -> Scenario:
     known = {"id", "title", "steps", "services", "agents", "clock", "clock_zone", "seconds", "uses_model"}
     if unknown := set(entry) - known:
         raise ScenarioError(f"{where}: unknown word: {', '.join(sorted(unknown))}")
-    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", str(name)) or not entry.get("title") or not entry.get("steps"):
+    if (
+        not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", str(name))
+        or not entry.get("title")
+        or not entry.get("steps")
+    ):
         raise ScenarioError(f"{where}: needs an id such as good-morning, a title and steps")
     services = tuple(entry.get("services", ["voice"]))
     if wrong := set(services) - set(SERVICES):
         raise ScenarioError(f"{where}: there is no service {', '.join(sorted(wrong))}")
     if not re.fullmatch(r"(\d\d:\d\d:\d\d)?", entry.get("clock", "")):
         raise ScenarioError(f"{where}: clock must look like 23:59:40")
-    steps = tuple(_step(step, f"{where}, step {number}") for number, step in enumerate(entry["steps"], start=1))
+    steps = tuple(
+        _step(step, f"{where}, step {number}") for number, step in enumerate(entry["steps"], start=1)
+    )
     rest = {key: value for key, value in entry.items() if key not in ("steps", "services", "agents")}
-    return Scenario(group=group, steps=steps, services=services, agents=tuple(entry.get("agents", ())), **rest)
+    return Scenario(
+        group=group, steps=steps, services=services, agents=tuple(entry.get("agents", ())), **rest
+    )
 
 
 def _step(entry: Any, where: str) -> Step:
@@ -150,6 +159,8 @@ def _step(entry: Any, where: str) -> Step:
     for word, value in {verb: entry[verb], **options}.items():
         if word in VALUES and value not in VALUES[word]:
             raise ScenarioError(f"{where}: {word} cannot be {value!r}; use one of {', '.join(VALUES[word])}")
+    if "understood_as" in options:
+        _check_pattern(options["understood_as"], where)
     for word in ("answers", "never"):
         for pattern in options.get(word, []):
             _check_pattern(pattern, where)

@@ -20,7 +20,7 @@ from proving_ground.judging import judge_talk, judge_text
 from proving_ground.lab import Lab
 from proving_ground.phone import Phone, Reply, Talk, turn_of_news
 from proving_ground.scenario import Scenario, Step
-from proving_ground.sound import Sound
+from proving_ground.sound import NOISES, VOICES, Sound
 from proving_ground.world import count
 
 LONGEST_ANSWER = 60.0
@@ -98,7 +98,9 @@ class Stage:
         self._keep(phone.name, Talk(turn=reply.json, status=reply.status))
         return []
 
-    def _follow(self, phone: Phone, turn_id: str, began: float, options: dict[str, Any], first: int = 0) -> list[str]:
+    def _follow(
+        self, phone: Phone, turn_id: str, began: float, options: dict[str, Any], first: int = 0
+    ) -> list[str]:
         longest = max(LONGEST_ANSWER, float(options.get("within", 0)) + 5)
         talk = phone.follow(turn_id, longest, options.get("listens", True), began, first)
         self._keep(phone.name, talk)
@@ -126,7 +128,9 @@ class Stage:
         began, replies = time.monotonic(), []
 
         def one() -> None:
-            press = phone.stop if button == "stop" else lambda each: phone.tap(each, question, button == "yes")
+            press = (
+                phone.stop if button == "stop" else lambda each: phone.tap(each, question, button == "yes")
+            )
             replies.append(press(turn["id"]))
 
         threads = [threading.Thread(target=one) for _ in range(options.get("times", 1))]
@@ -135,7 +139,9 @@ class Stage:
         for thread in threads:
             thread.join()
         wanted = options.get("status", 200)
-        wrong = [f"{button} was answered with {r.status} {r.body[:120]!r}" for r in replies if r.status != wanted]
+        wrong = [
+            f"{button} was answered with {r.status} {r.body[:120]!r}" for r in replies if r.status != wanted
+        ]
         if wrong or wanted != 200 or not options.get("follow", True):
             return wrong
         return self._follow(phone, turn["id"], began, options, first=len(turn["sounds"]))
@@ -151,13 +157,19 @@ class Stage:
             while not heard and (left := end - time.monotonic()) > 0:
                 heard = devices[0].news(left)
         else:
-            items = devices[0].again("GET", f"/api/news?after=0&wait={min(int(seconds), 20)}").json.get("items", [])
+            items = (
+                devices[0]
+                .again("GET", f"/api/news?after=0&wait={min(int(seconds), 20)}")
+                .json.get("items", [])
+            )
             heard = [talk for item in items for talk in self._race(devices, item)]
         for talk in heard:
             self._keep(devices[0].name, talk)
         wrong = judge_text(" ".join(talk.spoken for talk in heard), options)
         if "items" in options and len(heard) != options["items"]:
-            wrong.append(f"expected {options['items']} news, read out were {len(heard)}: {[t.spoken[:80] for t in heard]}")
+            wrong.append(
+                f"expected {options['items']} news, read out were {len(heard)}: {[t.spoken[:80] for t in heard]}"
+            )
         return wrong
 
     def _race(self, devices: list[Phone], item: dict[str, Any]) -> list[Talk]:
@@ -180,7 +192,9 @@ class Stage:
 
     def _note(self, text: str, options: dict[str, Any]) -> list[str]:
         voice, noise = options.get("voice", "af_heart"), options.get("noise", "room")
-        return self._give("/in/audio?name=note.m4a", self.sound.recording(text, voice, noise), "audio/mp4", options)
+        return self._give(
+            "/in/audio?name=note.m4a", self.sound.recording(text, voice, noise), "audio/mp4", options
+        )
 
     def _send(self, text: str, options: dict[str, Any]) -> list[str]:
         return self._give("/in/text", json.dumps({"text": text}).encode(), "application/json", options)
@@ -191,7 +205,11 @@ class Stage:
     def _give(self, path: str, body: bytes, kind: str, options: dict[str, Any]) -> list[str]:
         wanted = options.get("status", 202)
         replies = [self._bridge(path, body, kind) for _ in range(options.get("times", 1))]
-        return [f"the bridge answered {r.status} {r.body[:150]!r}, not {wanted}" for r in replies if r.status != wanted]
+        return [
+            f"the bridge answered {r.status} {r.body[:150]!r}, not {wanted}"
+            for r in replies
+            if r.status != wanted
+        ]
 
     def _ask(self, question: str, options: dict[str, Any]) -> list[str]:
         reply = self._bridge("/ask", json.dumps({"question": question}).encode(), "application/json")
@@ -222,11 +240,15 @@ class Stage:
     # What must be true
 
     def _count(self, thing: str, options: dict[str, Any]) -> list[str]:
-        return self._until_it_is(thing, options, lambda: count(self.lab.world, thing, options.get("with", "")))
+        return self._until_it_is(
+            thing, options, lambda: count(self.lab.world, thing, options.get("with", ""))
+        )
 
     def _cockpit(self, section: str, options: dict[str, Any]) -> list[str]:
         """How many entries of a section of the cockpit hold the words."""
-        return self._until_it_is(f"cockpit's {section}", options, lambda: self._shown(section, options.get("with", "")))
+        return self._until_it_is(
+            f"cockpit's {section}", options, lambda: self._shown(section, options.get("with", ""))
+        )
 
     def _shown(self, section: str, words: str) -> int:
         address = f"http://127.0.0.1:{self.lab.ports['cockpit']}/api/state"
@@ -236,7 +258,11 @@ class Stage:
         except (OSError, ValueError):
             return -1
         value = reading.get("value") if reading.get("ok") else []
-        entries = value if isinstance(value, list) else next((v for v in (value or {}).values() if isinstance(v, list)), [])
+        entries = (
+            value
+            if isinstance(value, list)
+            else next((v for v in (value or {}).values() if isinstance(v, list)), [])
+        )
         return sum(all(w in json.dumps(entry).lower() for w in words.lower().split()) for entry in entries)
 
     def _jobs(self, state: str, options: dict[str, Any]) -> list[str]:
@@ -251,7 +277,14 @@ class Stage:
 
         def look() -> int:
             command = [str(self.lab.world.bin / "recorder"), "last"]
-            done = subprocess.run(command, env={"HOME": str(self.lab.world.home), "PATH": "/usr/bin:/bin"}, capture_output=True, text=True, timeout=20, check=False)
+            done = subprocess.run(
+                command,
+                env={"HOME": str(self.lab.world.home), "PATH": "/usr/bin:/bin"},
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+            )
             part, found = "", 0
             for line in done.stdout.splitlines():
                 part = line.lower() if line.endswith(":") else part
@@ -272,6 +305,21 @@ class Stage:
             found = look()
         words = f" with {options['with']!r}" if options.get("with") else ""
         return [] if found == wanted else [f"expected {wanted} {what}{words}, there are {found}"]
+
+    def _words(self, text: str, options: dict[str, Any]) -> list[str]:
+        """Say `text` with every voice and every noise to the speech service, and count how often it is understood."""
+        ears = Sound(f"http://127.0.0.1:{self.lab.links['speech'].port}", self.sound.folder)
+        found = {
+            f"{voice}, {noise}": ears.heard(self.sound.recording(text, voice, noise))
+            for voice in VOICES
+            for noise in NOISES
+        }
+        pattern = re.compile(options["understood_as"], re.IGNORECASE)
+        wrong = {who: heard for who, heard in found.items() if not pattern.fullmatch(heard.strip(" .,!?"))}
+        right = len(found) - len(wrong)
+        if right >= options.get("at_least", len(found)):
+            return []
+        return [f"{text!r} was understood in {right} of {len(found)} recordings; the others: {wrong}"]
 
     # Trouble
 
@@ -323,7 +371,15 @@ class Stage:
 
     def _work(self, name: str, options: dict[str, Any]) -> list[str]:
         """A job under `recorder run`; with `kill_after` everything of it is killed after so many seconds."""
-        command = [str(self.lab.world.bin / "recorder"), "run", "--name", name, "--", "sleep", str(options.get("seconds", 1))]
+        command = [
+            str(self.lab.world.bin / "recorder"),
+            "run",
+            "--name",
+            name,
+            "--",
+            "sleep",
+            str(options.get("seconds", 1)),
+        ]
         process = self.lab.run(command, self.lab.builds["flight-recorder"])
         if "kill_after" in options:
             time.sleep(options["kill_after"])
@@ -352,4 +408,3 @@ class Stage:
         now = self.phone.again("GET", f"/api/turns/{turn['id']}").json
         self._last["iphone"].turn = now or turn
         return bool(now.get("state") == words)
-

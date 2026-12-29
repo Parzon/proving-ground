@@ -186,10 +186,14 @@ class Phone:
 
     def news(self, seconds: float) -> list[Talk]:
         """Read out what is new, waiting up to `seconds` for the first item. An item another device claimed is left."""
-        items = self.again("GET", f"/api/news?after=0&wait={min(round(seconds), WAIT_SECONDS)}").json.get("items", [])
+        items = self.again("GET", f"/api/news?after=0&wait={min(round(seconds), WAIT_SECONDS)}").json.get(
+            "items", []
+        )
         heard = []
         for item in items:
-            claim = self.again("POST", f"/api/news/{item['n']}/claim", json.dumps({"device": self.name}).encode())
+            claim = self.again(
+                "POST", f"/api/news/{item['n']}/claim", json.dumps({"device": self.name}).encode()
+            )
             if claim.status == 200:
                 turn_id = turn_of_news(item)
                 heard.append(self.follow(turn_id, seconds))
