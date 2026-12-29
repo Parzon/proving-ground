@@ -164,6 +164,8 @@ class Link:
                 def there() -> None:
                     if self._copy(client, server, first)[1]:
                         has_left.set()
+                        with contextlib.suppress(OSError):
+                            server.shutdown(socket.SHUT_WR)
 
                 threading.Thread(target=there, daemon=True).start()
                 if loss == LOSE_ANSWER:
@@ -190,7 +192,8 @@ class Link:
 
     def _copy(self, source: socket.socket, goal: socket.socket, first: bytes) -> tuple[bool, bool]:
         """Copy until one side ends. Each piece arrives late when the link is slow, none before an earlier one.
-        Returns whether anything came from the source, and whether it was the source that ended."""
+        Returns whether anything came from the source, and whether it was the source that ended. The goal is not told:
+        the caller first notes who ended it, because the goal's own end follows at once."""
         piece, has_come = first, False
         while True:
             try:
@@ -206,8 +209,6 @@ class Link:
             except OSError:
                 piece = b""
             if not piece:
-                with contextlib.suppress(OSError):
-                    goal.shutdown(socket.SHUT_WR)
                 return has_come, True
             has_come = True
 

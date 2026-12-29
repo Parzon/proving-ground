@@ -147,6 +147,9 @@ def test_a_target_that_ends_without_an_answer_is_noticed():
         threading.Thread(target=lambda: door.accept()[0].close(), daemon=True).start()
         with pytest.raises(BROKEN):
             ask(link)
+        end = time.monotonic() + 5
+        while not link.seen.away and time.monotonic() < end:
+            time.sleep(0.01)
         assert link.seen.away == 1
         link.close()
 
