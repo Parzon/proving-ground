@@ -27,7 +27,6 @@ class Settings:
         "~/local-ai/models-cpu/tools/faketime/x/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1"
     )
     nightshift: Path = Path("/opt/local-ai/nightshift/nightshift.py")
-    speech_program: tuple[Path, ...] = (Path("~/apps/cpu-voice/current"), Path("~/apps/cpu-voice/releases"))
     interpreters: tuple[Path, ...] = (Path("~/.local/share/uv/python"),)
     time_zone: str = "Asia/Kolkata"
     model_port: int = 9931

@@ -26,11 +26,11 @@ SERVICES = {
     "bridge": "home-inbox",
     "cockpit": "flight-deck",
     "recorder": "flight-recorder",
+    "speech": "cpu-voice",
 }
 """What scenarios call a service, and the project it belongs to; those that others need stand last and start first.
 Without a "speech" of its own a house uses the live speech service, which keeps nothing."""
 
-LINKS = ("model", "speech", "phone")
 OWN_SOURCE = Path(__file__).resolve().parent.parent
 QUIET = {
     "CUDA_VISIBLE_DEVICES": "",
@@ -42,8 +42,8 @@ QUIET = {
 
 @dataclass(frozen=True)
 class Order:
-    """What a scenario needs. `clock` is the local time at which its programs believe to start, "" for the real one;
-    `day` is "local" or "utc": in which zone `clock` is meant."""
+    """What a scenario needs. `clock` is the time at which its programs believe to start, "" for the real one;
+    `clock_zone` the zone in which it is meant, "" for the owner's."""
 
     services: tuple[str, ...]
     clock: str = ""
@@ -63,6 +63,9 @@ class Lab:
         speech = self.ports["speech"] if "speech" in order.services else settings.speech_port
         self.links = {"model": Link(settings.model_port, most_posts=1), "speech": Link(speech)}
         self.links["phone"] = Link(self.ports["voice"])
+        self._ears = [] if "speech" in order.services else [settings.speech_port]
+        """The command cpu-voice asks the live service on its fixed port. In a house with a speech service of its own
+        it may not, and so it uses the models itself, which is slower."""
         self.token = ""
         self.programs: dict[str, Program] = {}
         self._write_commands()
@@ -184,16 +187,10 @@ class Lab:
         _write_toml(
             path,
             tables,
-            '[[rule]]\nword = "idea"\nto = "ideas"\n[[rule]]\nkind = "link"\nto = "reading-list"\n',
+            '[[rule]]\nword = "idea"\nto = "ideas"\n[[rule]]\nword = "read"\nto = "reading-list"\n[[rule]]\nkind = "link"\nto = "reading-list"\n',
         )
-        reach = [self.links["model"].port, self.settings.speech_port]
+        reach = [self.links["model"].port, *self._ears]
         program = self._program("bridge", ["serve", "--config", str(path)], reach, "/health")
-        program.fence = Fence(
-            (*program.fence.read, *self.settings.speech_program),
-            program.fence.write,
-            tuple(reach),
-            program.fence.listen,
-        )
         self.token = self._new_token(program, path)
         return program
 
@@ -252,11 +249,10 @@ class Lab:
             words = f"PYTHONPATH={recorder.source} exec /usr/bin/python3 -m flight_recorder --zone {self.settings.time_zone}"
             self._command("recorder", words)
         self._command("nightshift", f"exec /usr/bin/python3 {self.settings.nightshift}")
-        speech = self.settings.speech_program[0]
-        self._command(
-            "cpu-voice",
-            f"CPU_VOICE_MODELS={self.settings.models}/cpu-voice exec {speech}/.venv/bin/cpu-voice",
-        )
+        speech = self.builds.get("cpu-voice")
+        if speech:
+            words = f"CPU_VOICE_MODELS={self.settings.models}/cpu-voice exec {speech.python} -m cpu_voice"
+            self._command("cpu-voice", words)
 
     def _command(self, name: str, words: str) -> None:
         path = self.world.bin / name

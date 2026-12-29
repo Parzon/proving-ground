@@ -196,6 +196,11 @@ class Stage:
             "/in/audio?name=note.m4a", self.sound.recording(text, voice, noise), "audio/mp4", options
         )
 
+    def _notes(self, text: str, _: dict[str, Any]) -> list[str]:
+        """The same sentence as ten voice notes: every voice, in a quiet place and in a room."""
+        each = [(voice, noise) for voice in VOICES for noise in ("quiet", "room")]
+        return [w for voice, noise in each for w in self._note(text, {"voice": voice, "noise": noise})]
+
     def _send(self, text: str, options: dict[str, Any]) -> list[str]:
         return self._give("/in/text", json.dumps({"text": text}).encode(), "application/json", options)
 

@@ -1,0 +1,126 @@
+"""The link between two programs: passes on, loses exactly what it is told to lose, holds what is busy."""
+
+import http.client
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from proving_ground.link import LOSE_ANSWER, LOSE_REQUEST, Link
+
+
+class Target(BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        self.server.took.append(body)
+        time.sleep(self.server.seconds)
+        self.answer(b"took " + body)
+
+    def do_GET(self):
+        self.answer(self.headers["Host"].encode())
+
+    def answer(self, body):
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_):
+        pass
+
+
+@pytest.fixture
+def target():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Target)
+    server.took, server.seconds = [], 0
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def link(target):
+    link = Link(target.server_address[1])
+    yield link
+    link.close()
+
+
+def ask(link, method="POST", body=b"x", timeout=5):
+    connection = http.client.HTTPConnection("127.0.0.1", link.port, timeout=timeout)
+    try:
+        connection.request(method, "/", body if method == "POST" else None)
+        return connection.getresponse().read()
+    finally:
+        connection.close()
+
+
+BROKEN = (OSError, http.client.HTTPException)
+
+
+def test_it_passes_on_and_uses_the_name_of_the_target(link, target):
+    assert ask(link, body=b"hello") == b"took hello"
+    assert ask(link, "GET") == b"127.0.0.1:%d" % target.server_address[1]
+
+
+def test_a_large_body_arrives_whole(link, target):
+    body = bytes(range(256)) * 4000
+    assert ask(link, body=body) == b"took " + body
+
+
+def test_a_lost_request_never_arrives_and_a_lost_answer_was_carried_out(link, target):
+    link.lose_next(LOSE_REQUEST)
+    with pytest.raises(BROKEN):
+        ask(link, body=b"one")
+    assert target.took == []
+    link.lose_next(LOSE_ANSWER)
+    with pytest.raises(BROKEN):
+        ask(link, body=b"two")
+    assert target.took == [b"two"]
+    assert ask(link, body=b"three") == b"took three"
+    assert link.seen.lost == [LOSE_REQUEST, LOSE_ANSWER]
+
+
+def test_down_refuses_and_ok_works_again(link):
+    link.become("down")
+    with pytest.raises(BROKEN):
+        ask(link, "GET")
+    link.become("ok")
+    assert ask(link, body=b"x") == b"took x"
+
+
+def test_busy_holds_a_post_until_it_ends_but_answers_a_get(link, target):
+    link.become("busy")
+    answers = []
+    waiting = threading.Thread(target=lambda: answers.append(ask(link, body=b"later")))
+    waiting.start()
+    assert ask(link, "GET")
+    assert target.took == []
+    link.become("ok")
+    waiting.join(5)
+    assert answers == [b"took later"]
+
+
+def test_only_so_many_posts_at_once(target):
+    link = Link(target.server_address[1], most_posts=1)
+    target.seconds = 0.1
+    threads = [threading.Thread(target=ask, args=(link,)) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(5)
+    assert (link.seen.posts, link.seen.most_posts_at_once) == (3, 1)
+    link.close()
+
+
+def test_slow_adds_a_delay_in_both_directions(link):
+    link.become("slow")
+    began = time.monotonic()
+    ask(link)
+    assert 0.1 <= time.monotonic() - began < 1.5
+
+
+def test_an_unknown_state_is_an_error(link):
+    with pytest.raises(ValueError, match="cannot be tired"):
+        link.become("tired")

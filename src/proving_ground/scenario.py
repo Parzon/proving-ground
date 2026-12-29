@@ -30,6 +30,7 @@ VERBS: dict[str, set[str]] = {
     "look": _ANSWER | _DEVICE,
     # to the Apple Bridge
     "note": {"voice", "noise", "status", "times"},
+    "notes": set(),
     "send": {"status", "times"},
     "link": {"status", "times"},
     "ask": {"answers", "never", "within", "status"},
