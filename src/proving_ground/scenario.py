@@ -55,7 +55,7 @@ VERBS: dict[str, set[str]] = {
     "record": _COUNT,
     "lamp": {"is", "within", "stays"},
     "orders": {"is", "within", "stays"},
-    "words": {"understood_as", "at_least"},
+    "people": {"understood_as", "at_least"},
     # trouble
     "kill": set(),
     "start": set(),
@@ -82,6 +82,7 @@ VALUES: dict[str, tuple[str, ...]] = {
     "lose": (LOSE_REQUEST, LOSE_ANSWER),
     "press": ("yes", "no", "stop"),
     "damage": ("facts", "newest turn", "newest record", "recorder", "journal"),
+    "people": ("yes", "no", "stop"),
     "count": tuple(THINGS),
     "voice": VOICES,
     "noise": (*NOISES, "television"),
