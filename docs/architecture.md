@@ -49,9 +49,9 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  main["__main__"] --> runner & report & night & scenario & snapshot
+  main["__main__"] --> agent & runner & report & night & scenario & snapshot
   runner --> acting & lab & results
-  report --> results
+  agent --> report --> results
   acting --> phone & world & judging & sound & lab
   lab --> programs & link & world & snapshot & settings
   programs -.starts through.-> fence
@@ -77,6 +77,7 @@ flowchart TB
 | `runner` | Play, play again when it failed, look at what must always hold | `acting`, `results` | mostly |
 | `results` | Keep results; since when is it broken; what is left to do | | one file |
 | `report` | The text a busy person reads | `results` | yes |
+| `agent` | Tell the voice how the last run went | `results`, `report` | yes |
 | `live` | One harmless look at one live service | | network |
 | `night` | All looks, one line | `live`, `sound` | judging yes |
 | `__main__` | Command line | all | no |

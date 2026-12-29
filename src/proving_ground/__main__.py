@@ -4,6 +4,7 @@
     proving-ground night                     five minutes, only harmless looks at the live services
     proving-ground report                    the report of the last run again
     proving-ground list                      what is played
+    proving-ground agent                     one request of the voice as JSON on standard input
 
 Exit codes: 0 all is well, 1 something is broken, 2 the command, the settings or the scenarios are wrong.
 """
@@ -17,6 +18,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from proving_ground import results as kept
+from proving_ground.agent import serve
 from proving_ground.lab import SERVICES
 from proving_ground.live import model_id
 from proving_ground.night import night
@@ -39,26 +41,32 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help()
         return 0
     try:
-        settings = load_settings(os.environ)
-        scenarios = read_scenarios(given.scenarios)
-        if given.command == "list":
-            _list(scenarios)
-            return 0
-        if given.command == "report":
-            return _report(settings)
-        settings.own.mkdir(parents=True, exist_ok=True)
-        with (settings.own / "lock").open("w") as lock:
-            fcntl.flock(
-                lock, fcntl.LOCK_EX | fcntl.LOCK_NB
-            )  # one house at a time: the model and the CPU are shared
-            if given.command == "night":
-                return night(settings, given.note)
-            return _run(settings, choose(scenarios, given.only), given)
+        return _carry_out(given, load_settings(os.environ))
     except BlockingIOError:
         print("another run is going on", file=sys.stderr)
     except (SettingsError, ScenarioError, SnapshotError, ValueError) as error:
         print(error, file=sys.stderr)
     return 2
+
+
+def _carry_out(given: argparse.Namespace, settings: Settings) -> int:
+    if given.command == "agent":
+        serve(sys.stdin.read(), lambda: kept.read(settings.results), ZoneInfo(settings.time_zone), _emit)
+        return 0
+    if given.command == "report":
+        return _report(settings)
+    scenarios = read_scenarios(given.scenarios)
+    if given.command == "list":
+        _list(scenarios)
+        return 0
+    settings.own.mkdir(parents=True, exist_ok=True)
+    with (settings.own / "lock").open("w") as lock:
+        fcntl.flock(
+            lock, fcntl.LOCK_EX | fcntl.LOCK_NB
+        )  # one house at a time: the model and the CPU are shared
+        if given.command == "night":
+            return night(settings, given.note)
+        return _run(settings, choose(scenarios, given.only), given)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -78,8 +86,13 @@ def _parser() -> argparse.ArgumentParser:
     look = commands.add_parser("night", help="harmless checks of the live services")
     look.add_argument("--note", action="store_true", help="write one line to the flight recorder")
     commands.add_parser("report", help="the report of the last run")
+    commands.add_parser("agent", help="answer the voice")
     commands.add_parser("list", help="the scenarios")
     return parser
+
+
+def _emit(line: str) -> None:
+    print(line, flush=True)
 
 
 def _list(scenarios: Sequence[Scenario]) -> None:

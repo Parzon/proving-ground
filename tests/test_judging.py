@@ -1,6 +1,8 @@
+import pytest
+
 from proving_ground.judging import doubled, judge_sounds, judge_talk
 from proving_ground.phone import Talk
-from proving_ground.sound import likeness
+from proving_ground.sound import likeness, words_of
 
 
 def talk(**changes):
@@ -61,3 +63,18 @@ def test_the_same_request_begun_twice_is_the_worst():
     begun = {"agent": "gate", "turn": "t1", "event": "begun"}
     assert doubled([begun, {**begun, "event": "done"}, {**begun, "turn": "t2"}]) == []
     assert doubled([begun, begun]) == ["gate did the same request 2 times"]
+
+
+@pytest.mark.parametrize(
+    ("said", "words"),
+    [
+        ("Twelve times nine is one hundred and eight.", "12 times 9 is 108"),
+        ("twenty-one and thirty", "21 and 30"),
+        ("one two three", "1 2 3"),
+        ("two hundred cups and a lamp", "200 cups and a lamp"),
+        ("ten oh five", "10 oh 5"),
+        ("", ""),
+    ],
+)
+def test_numbers_in_words_become_digits(said, words):
+    assert words_of(said) == words.split()

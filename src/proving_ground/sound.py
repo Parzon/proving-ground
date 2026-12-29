@@ -125,32 +125,32 @@ def _ffmpeg(arguments: list[str], path: Path) -> None:
     being_made.rename(path)
 
 
-_NUMBERS = {
-    word: str(number)
-    for number, word in enumerate(
-        [
-            "zero",
-            "one",
-            "two",
-            "three",
-            "four",
-            "five",
-            "six",
-            "seven",
-            "eight",
-            "nine",
-            "ten",
-            "eleven",
-            "twelve",
-        ]
-    )
-}
+_SMALL = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen"
+_TENS = "twenty thirty forty fifty sixty seventy eighty ninety"
+_NUMBERS = {word: number for number, word in enumerate(_SMALL.split())}
+_NUMBERS |= {word: 10 * number for number, word in enumerate(_TENS.split(), start=2)}
 
 
 def words_of(text: str) -> list[str]:
-    """The words of `text` for a comparison: lower case, no punctuation, small numbers as digits."""
+    """The words of `text` for a comparison: lower case, no punctuation, "one hundred and eight" as 108."""
     found = re.findall(r"[a-z0-9]+", text.lower().replace("'", "").replace("’", ""))
-    return [_NUMBERS.get(word, word) for word in found]
+    words: list[str] = []
+    number: int | None = None
+    for position, word in enumerate(found):
+        follows = found[position + 1] if position + 1 < len(found) else ""
+        if word in _NUMBERS and (
+            number is None or number % 10 == 0 and _NUMBERS[word] < (number % 100 or 100)
+        ):
+            number = (number or 0) + _NUMBERS[word]
+        elif word == "hundred" and number is not None:
+            number *= 100
+        elif not (
+            word == "and" and number is not None and number % 100 == 0 and number and follows in _NUMBERS
+        ):
+            words += [str(number)] if number is not None else []
+            number = _NUMBERS.get(word)
+            words += [word] if number is None else []
+    return words + ([str(number)] if number is not None else [])
 
 
 def likeness(said: str, heard: str) -> float:

@@ -195,7 +195,8 @@ def _shut(each: socket.socket) -> None:
 
 
 def _reset(each: socket.socket) -> None:
-    """Close at once with a reset, as a dead program does, instead of a polite end."""
+    """Close at once, as a dead program does."""
+    _shut(each)  # wakes a thread that is reading it; a mere close would wait for that
     with contextlib.suppress(OSError):
         each.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, b"\x01\x00\x00\x00\x00\x00\x00\x00")
         each.close()

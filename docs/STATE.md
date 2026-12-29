@@ -1,0 +1,1 @@
+- Works: houses behind the fence, 75 scenarios, report, agent. Doing: first whole run (unit proving-ground-run, log ~/local-ai/private/proving-ground/run.log). Next: judge failures, README, night, merge.
