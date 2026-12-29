@@ -78,6 +78,7 @@ VERBS: dict[str, set[str]] = {
     "pause": set(),
     "until": {"within"},
     "together": set(),
+    "then": set(),
 }
 """Every step has exactly one of these words; beside it stand the words that it allows."""
 
@@ -113,8 +114,9 @@ class Step:
     options: Mapping[str, Any] = field(default_factory=dict)
 
     def __str__(self) -> str:
-        shown = " + ".join(map(str, self.value)) if self.verb == "together" else str(self.value)
-        return f"{self.verb} {shown!r}" if self.verb != "together" else f"at once: {shown}"
+        if self.verb in ("together", "then"):
+            return f"{self.verb}: {', '.join(map(str, self.value))}"
+        return f"{self.verb} {str(self.value)!r}"
 
 
 @dataclass(frozen=True)
@@ -210,7 +212,7 @@ def _step(entry: Any, where: str) -> Step:
     for word in ("answers", "never", "spoken", "never_spoken"):
         for pattern in options.get(word, []):
             _check_pattern(pattern, where)
-    if verb == "together":
+    if verb in ("together", "then"):
         return Step(verb, tuple(_step(each, where) for each in entry[verb]))
     return Step(verb, entry[verb], options)
 

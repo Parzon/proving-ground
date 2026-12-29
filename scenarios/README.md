@@ -74,7 +74,7 @@ With `registry = "installed"` the voice has a copy of the owner's own list of ag
 | `damage` | 64 bytes in the middle of a file: facts, newest turn, newest record, recorder, journal |
 | `work` | A job under `recorder run`, with `kill_after` killed in the middle |
 | `pause`, `until` | Wait so many seconds; wait for a state of the last turn, or for "oven begun" |
-| `together` | A list of steps at the same moment |
+| `together`, `then` | A list of steps at the same moment; one after the other, inside a `together` |
 
 ## Always checked
 

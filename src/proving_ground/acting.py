@@ -73,6 +73,13 @@ class Stage(DeviceSteps):
             thread.join()
         return [problem for problems in found for problem in problems]
 
+    def _then(self, steps: tuple[Step, ...], _: dict[str, Any]) -> list[str]:
+        """One after the other, for a second story beside the first one. The first problem ends it."""
+        for step in steps:
+            if problems := self.do(step):
+                return [f"{step}: {problem}" for problem in problems]
+        return []
+
     # To the voice
 
     def _who(self, options: dict[str, Any]) -> Phone:

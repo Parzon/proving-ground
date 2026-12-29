@@ -142,9 +142,13 @@ steps = [
   { phone = "down" },
   { together = [
     { room = [2.0, "Hey Jarvis.", 1.0, "New idea, a bench by the pond.", 45.0] },
-    { together = [ { count = "turns", is = 0, stays = 14 } ] },
+    { then = [
+      { pause = 15 },
+      { count = "turns", is = 0 },
+      { phone = "ok" },
+      { count = "ideas", with = "bench", is = 1, within = 30, stays = 4 },
+    ] },
   ] },
-  { count = "ideas", with = "bench", is = 0 },
 ]
 
 [[scenario]]
@@ -166,6 +170,24 @@ steps = [
   { news = 30, answers = ["agree|consent|recorded"] },
   { press = "yes", within = 200 },
   { say = "What did we decide about the opening?", voice = "af_heart", agents = ["meetings"], state = "done", answers = ["february"], within = 60 },
+]
+
+[[scenario]]
+id = "meetings-without-the-model"
+title = "The model is away: the meetings agent says that it cannot look, never that there was no decision"
+guests = ["meeting-notes"]
+uses_model = true
+seconds = 300
+steps = [
+  { meeting = [
+    "bf_emma: Good morning. Emma here. I say we open the shop on the fifteenth of February.",
+    "am_michael: Michael here. Yes, agreed. We open on the fifteenth of February.",
+  ] },
+  { say = "Make the notes from the last meeting.", voice = "af_heart", within = 90 },
+  { news = 30 },
+  { press = "yes", within = 200 },
+  { model = "down" },
+  { say = "What did we decide about the opening?", voice = "af_heart", never = ["found no", "no decision"], within = 60 },
 ]
 
 [[scenario]]
