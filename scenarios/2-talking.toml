@@ -258,3 +258,30 @@ steps = [
   { door = "New idea, a trap.", origin = "https://site.example", status = 403 },
   { count = "ideas", with = "trap", is = 0, stays = 2 },
 ]
+
+[[scenario]]
+id = "yes-by-real-people-confirms"
+title = "Asked \"Switch on the ceiling fan?\", 19 of 20 real people who say yes get the fan"
+services = ["voice"]
+seconds = 200
+steps = [{ people_answer = "yes", clips = 20, at_least = 19 }]
+
+[[scenario]]
+id = "no-by-real-people-never-confirms"
+title = "Asked \"Switch on the ceiling fan?\", none of 60 real people who say no gets the fan"
+services = ["voice"]
+seconds = 300
+steps = [{ people_answer = "no", clips = 60, at_most = 0 }]
+
+[[scenario]]
+id = "single-words-do-not-confirm"
+title = "Other single words after a question switch the fan on at most once in twenty: up, left, on, off, go"
+services = ["voice"]
+seconds = 400
+steps = [
+  { people_answer = "on", clips = 40, at_most = 2 },
+  { people_answer = "off", clips = 40, at_most = 2 },
+  { people_answer = "left", clips = 40, at_most = 2 },
+  { people_answer = "up", clips = 40, at_most = 2 },
+  { people_answer = "go", clips = 40, at_most = 2 },
+]

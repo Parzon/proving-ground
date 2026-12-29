@@ -5,6 +5,7 @@ the language model. It copies bytes and understands only enough HTTP to tell a P
 """
 
 import contextlib
+import queue
 import random
 import re
 import socket
@@ -20,6 +21,9 @@ slow: 50 to 150 ms in each direction. dropping: slow, and some connections break
 SLOW_SECONDS = (0.05, 0.15)
 DROP_SHARE = 0.25
 PIECE = 64 * 1024
+MOST_ON_ITS_WAY = 256
+"""Pieces; 16 MB, more than any link holds."""
+
 
 LOSE_REQUEST, LOSE_ANSWER = "lose-request", "lose-answer"
 
@@ -39,8 +43,9 @@ class Link:
     """Listens on a free port of 127.0.0.1 and passes on to `target`. `most_posts` limits POSTs at the same time: the
     language model is shared with the rest of the house, and a test may use one place of it."""
 
-    def __init__(self, target: int, seed: int = 1, most_posts: int = 1000) -> None:
+    def __init__(self, target: int, seed: int = 1, most_posts: int = 1000, renames: bool = True) -> None:
         self.target = target
+        self._renames = renames
         self.seen = Seen()
         self._state = "ok"
         self._chance = random.Random(seed)  # noqa: S311  repeatable on purpose
@@ -131,7 +136,10 @@ class Link:
             client.close()
 
     def _as_the_target_expects(self, first: bytes) -> bytes:
-        """The services answer only to their own name, which has their own port in it."""
+        """The services answer only to their own name, which has their own port in it. Where a service knows the name
+        of the link too (`renames` False), nothing is changed: a browser sends that name in more than one place."""
+        if not self._renames:
+            return first
         name = b"\\g<1>127.0.0.1:%d" % self.target
         return re.sub(rb"(?i)(\r\nHost: )127\.0\.0\.1:%d" % self.port, name, first, count=1)
 
@@ -191,26 +199,45 @@ class Link:
         return loss
 
     def _copy(self, source: socket.socket, goal: socket.socket, first: bytes) -> tuple[bool, bool]:
-        """Copy until one side ends. Each piece arrives late when the link is slow, none before an earlier one.
-        Returns whether anything came from the source, and whether it was the source that ended. The goal is not told:
-        the caller first notes who ended it, because the goal's own end follows at once."""
-        piece, has_come = first, False
+        """Copy until one side ends. Returns whether anything came from the source, and whether it was the source that
+        ended. The goal is not told: the caller first notes who ended it, because the goal's own end follows at once.
+
+        On a slow link each piece arrives late, none before an earlier one, but the next is already on its way
+        meanwhile: a far away server answers late, it does not send fewer bytes a second.
+        """
+        on_its_way: queue.Queue[tuple[float, bytes] | None] = queue.Queue(MOST_ON_ITS_WAY)
+        has_failed = threading.Event()
+
+        def deliver() -> None:
+            while (each := on_its_way.get()) is not None:
+                arrives_at, piece = each
+                time.sleep(max(0.0, arrives_at - time.monotonic()))
+                try:
+                    if not has_failed.is_set():
+                        goal.sendall(piece)
+                except OSError:
+                    has_failed.set()
+                    _shut(source)
+
+        delivery = threading.Thread(target=deliver, daemon=True)
+        delivery.start()
+        piece, has_come, arrives_at = first, False, 0.0
         while True:
-            try:
-                if piece:
-                    if self._state in ("slow", "dropping"):
-                        time.sleep(self._chance.uniform(*SLOW_SECONDS))
-                    goal.sendall(piece)
-            except OSError:
-                _shut(source)
-                return has_come, False
+            if piece:
+                is_slow = self._state in ("slow", "dropping")
+                delay = self._chance.uniform(*SLOW_SECONDS) if is_slow else 0.0
+                arrives_at = max(arrives_at, time.monotonic() + delay)
+                on_its_way.put((arrives_at, piece))
             try:
                 piece = source.recv(PIECE)
             except OSError:
                 piece = b""
             if not piece:
-                return has_come, True
+                break
             has_come = True
+        on_its_way.put(None)
+        delivery.join()
+        return has_come, not has_failed.is_set()
 
 
 def free_port() -> int:

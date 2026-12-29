@@ -1,0 +1,241 @@
+# The programs that the owner holds in his hand or that stand in a room.
+group = "devices"
+
+[[scenario]]
+id = "app-speak-and-hear"
+title = "In the app: hold the globe, speak, let go; the answer is shown and spoken, and the microphone is closed meanwhile"
+guests = ["orchestrator-app"]
+steps = [
+  { app = "open", hears = ["What is in the briefing today?", 60.0] },
+  { app = "press" },
+  { pause = 3 },
+  { app = "release" },
+  { app_is = "speaking" },
+  { app_is = "deaf", within = 1 },
+  { app_shows = "lamps that listen" },
+  { app_is = "silent" },
+  { count = "turns", is = 1 },
+]
+
+[[scenario]]
+id = "app-interrupt"
+title = "In the app: a touch in the middle of the answer ends the speaking and listens"
+guests = ["orchestrator-app"]
+steps = [
+  { app = "open", hears = [60.0] },
+  { app = "type", text = "What is in the briefing today?" },
+  { app_is = "speaking" },
+  { app = "press" },
+  { app_is = "silent", within = 1 },
+  { app_is = "listening", within = 1 },
+  { app = "release" },
+]
+
+[[scenario]]
+id = "app-loses-the-link"
+title = "In the app: the link is gone when the globe is let go; the words are kept, sent once when it is back, and answered"
+guests = ["orchestrator-app"]
+steps = [
+  { app = "open", hears = ["New idea, a kite for the balcony.", 60.0] },
+  { app = "press" },
+  { pause = 3.5 },
+  { phone = "down" },
+  { app = "release" },
+  { app_shows = "kept" },
+  { count = "turns", is = 0 },
+  { phone = "ok" },
+  { app_shows = "saved in the idea box", within = 40 },
+  { count = "ideas", with = "kite", is = 1, stays = 4 },
+]
+
+[[scenario]]
+id = "app-closed-without-a-link"
+title = "In the app: spoken without a link, the app is closed and opened again: the words go out once"
+guests = ["orchestrator-app"]
+steps = [
+  { app = "open", hears = ["New idea, a kite for the balcony.", 60.0] },
+  { pause = 2 },
+  { app = "press" },
+  { pause = 3.5 },
+  { phone = "down" },
+  { app = "release" },
+  { app_shows = "kept" },
+  { app = "reload" },
+  { phone = "ok" },
+  { count = "ideas", with = "kite", is = 1, within = 40, stays = 4 },
+]
+
+[[scenario]]
+id = "app-on-a-bad-link"
+title = "In the app: slow, and a quarter of the connections break; one idea in the end, and the answer is shown"
+guests = ["orchestrator-app"]
+seconds = 120
+steps = [
+  { app = "open", hears = ["New idea, a kite for the balcony.", 90.0] },
+  { phone = "dropping" },
+  { app = "press" },
+  { pause = 3.5 },
+  { app = "release" },
+  { app_shows = "saved in the idea box", within = 60 },
+  { count = "ideas", with = "kite", is = 1, stays = 3 },
+]
+
+[[scenario]]
+id = "app-gate"
+title = "In the app: unlocking asks, a touch on yes unlocks once"
+guests = ["orchestrator-app"]
+steps = [
+  { app = "open", hears = [60.0] },
+  { app = "type", text = "Unlock the garden gate" },
+  { app_shows = "unlock the garden gate\\?" },
+  { count = "actions begun", is = 0 },
+  { app = "yes" },
+  { app_shows = "gate is unlocked" },
+  { count = "actions done", with = "gate", is = 1 },
+]
+
+[[scenario]]
+id = "app-leave-and-come-back"
+title = "In the app, hands-free: it is left and the microphone closes; slow work is done meanwhile and is told on return"
+guests = ["orchestrator-app"]
+steps = [
+  { app = "open", hears = [90.0], mode = "free" },
+  { app_is = "listening" },
+  { app = "type", text = "Bake a loaf of bread" },
+  { app_shows = "on it" },
+  { app = "leave" },
+  { app_is = "deaf", within = 1 },
+  { count = "actions done", with = "oven", is = 1, within = 15 },
+  { app = "come back" },
+  { app_shows = "bread is baked", within = 30 },
+  { app_is = "listening", within = 30 },
+]
+
+[[scenario]]
+id = "app-hands-free"
+title = "In the app, hands-free: it notices the end of the sentence by itself and listens again after the answer"
+guests = ["orchestrator-app"]
+steps = [
+  { app = "open", hears = [2.0, "What is in the briefing today?", 60.0], mode = "free" },
+  { app_shows = "lamps that listen", within = 25 },
+  { app_is = "silent" },
+  { app_is = "listening" },
+  { count = "turns", is = 1, stays = 3 },
+]
+
+[[scenario]]
+id = "room-hears-its-name"
+title = "In the room: without its name nothing is sent; after \"Hey Jarvis\" the question is answered aloud"
+guests = ["room-voice"]
+seconds = 120
+steps = [
+  { room = [2.0, "What is on television tonight?", 3.0, "Hey Jarvis.", 1.0, "What is in the briefing today?", 16.0], talks = 1, answers = ["lamps that listen"] },
+  { count = "turns", with = "television", is = 0 },
+]
+
+[[scenario]]
+id = "room-loses-the-server"
+title = "In the room: the server is away, what was said is kept and sent once when it is back"
+guests = ["room-voice"]
+seconds = 150
+steps = [
+  { phone = "down" },
+  { together = [
+    { room = [2.0, "Hey Jarvis.", 1.0, "New idea, a bench by the pond.", 45.0] },
+    { then = [
+      { pause = 15 },
+      { count = "turns", is = 0 },
+      { phone = "ok" },
+      { count = "ideas", with = "bench", is = 1, within = 30, stays = 4 },
+    ] },
+  ] },
+]
+
+[[scenario]]
+id = "meeting-by-voice"
+title = "A meeting is recorded; the voice asks once for consent, makes the notes in the background, and answers what was decided"
+guests = ["meeting-notes"]
+uses_model = true
+seconds = 300
+steps = [
+  { meeting = [
+    "bf_emma: Good morning. Emma here. Let us talk about the shop.",
+    "am_michael: Hello, Michael here. When do we open?",
+    "bf_emma: I say we open on the fifteenth of February.",
+    "am_michael: Yes, agreed. We open on the fifteenth of February.",
+    "bf_emma: Who tells the landlord?",
+    "am_michael: I will call the landlord on Thursday.",
+  ] },
+  { say = "Make the notes from the last meeting.", voice = "af_heart", within = 90 },
+  { news = 30, answers = ["agree|consent|recorded"] },
+  { press = "yes", within = 200 },
+  { say = "What did we decide about the opening?", voice = "af_heart", agents = ["meetings"], state = "done", answers = ["february"], within = 60 },
+]
+
+[[scenario]]
+id = "meetings-without-the-model"
+title = "The model is away: the meetings agent says that it cannot look, never that there was no decision"
+guests = ["meeting-notes"]
+uses_model = true
+seconds = 300
+steps = [
+  { meeting = [
+    "bf_emma: Good morning. Emma here. I say we open the shop on the fifteenth of February.",
+    "am_michael: Michael here. Yes, agreed. We open on the fifteenth of February.",
+  ] },
+  { say = "Make the notes from the last meeting.", voice = "af_heart", within = 90 },
+  { news = 30 },
+  { press = "yes", within = 200 },
+  { model = "down" },
+  { type = "What did we decide about the landlord?", agents = ["meetings"], answers = ["cannot say|could not look|busy or away"], never = ["found no"], within = 60 },
+]
+
+[[scenario]]
+id = "studio-knows-the-script"
+title = "Studio finds a script by its spoken title and checks it"
+guests = ["studio"]
+steps = [
+  { script = "How long a video takes" },
+  { say = "Check the script how long a video takes.", voice = "af_heart", never = ["traceback", "error"], within = 40 },
+  { news = 20, answers = ["video takes|script"] },
+]
+
+[[scenario]]
+id = "installed-choices"
+title = "With the owner's own list of agents every sentence goes where it belongs"
+registry = "installed"
+services = ["voice", "cockpit"]
+guests = ["the-tutor", "second-brain", "content-engine", "meeting-notes", "studio", "orchestrator-app"]
+seconds = 400
+uses_model = true
+steps = [
+  { choices = [
+    ["Good morning", "day"],
+    ["What is in the briefing today?", "day"],
+    ["What is waiting for me?", "day"],
+    ["What waits for my approval?", "content"],
+    ["Diary entry, the backup took nine minutes today", "content"],
+    ["How is the night shift doing?", "night-shift"],
+    ["Is the server okay?", "server"],
+    ["How full is the disk?", "server"],
+    ["Which ideas are open?", "ideas"],
+    ["New idea, a shelf for the boots", "ideas"],
+    ["Remember that the boots are in the shed", "memory"],
+    ["What do you remember about me?", "memory"],
+    ["Make a note, the boots cost forty euros", "notes"],
+    ["Who has my long ladder?", "notes"],
+    ["What do my notes say about the dentist?", "notes"],
+    ["Quiz me", "tutor"],
+    ["What is due today?", "tutor"],
+    ["What did we decide about the shelves?", "meetings"],
+    ["What did I promise this week?", "meetings"],
+    ["How far is the video?", "video-progress"],
+    ["Which projects are running?", "projects"],
+    ["Tell me about the project Jarvis", "projects"],
+    ["How do I put you on my home screen?", "app"],
+    ["Does everything still work together?", "proving-ground"],
+    ["What time is it?", ""],
+    ["Thank you", ""],
+    ["How is the night shift doing and what is waiting for me?", "night-shift+day"],
+  ] },
+]

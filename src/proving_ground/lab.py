@@ -8,6 +8,7 @@ through at a time).
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from collections.abc import Mapping, Sequence
@@ -34,7 +35,17 @@ SERVICES = {
 """What scenarios call a service, and the project it belongs to; those that others need stand last and start first.
 Without a "speech" of its own a house uses the live speech service, which keeps nothing."""
 
-GUESTS = ("the-tutor", "jarvis", "second-brain", "content-engine", "meeting-notes", "studio")
+GUESTS = (
+    "the-tutor",
+    "jarvis",
+    "second-brain",
+    "content-engine",
+    "meeting-notes",
+    "studio",
+    "orchestrator-app",
+    "room-voice",
+    "paper-press",
+)
 """Projects that are asked through the voice and have no service of their own. Their entry for the registry is in
 docs/agent.toml. All of them keep their data below the home folder, which in a house is an invented one."""
 
@@ -54,6 +65,9 @@ class Order:
 
     services: tuple[str, ...]
     guests: tuple[str, ...] = ()
+    is_as_installed: bool = False
+    """The registry is a copy of the owner's own, with its order, and not the orchestrator's with the guests added."""
+
     clock: str = ""
     clock_zone: str = ""
 
@@ -72,18 +86,21 @@ class Lab:
         self.ports = {name: free_port() for name in ("voice", "bridge", "cockpit", "speech")}
         speech = self.ports["speech"] if "speech" in order.services else settings.speech_port
         self.links = {"model": Link(settings.model_port, most_posts=1), "speech": Link(speech)}
-        self.links["phone"] = Link(self.ports["voice"])
+        self.links["phone"] = Link(self.ports["voice"], renames=False)
         self._ears = [] if "speech" in order.services else [settings.speech_port]
         """The command cpu-voice asks the live service on its fixed port. In a house with a speech service of its own
         it may not, and so it uses the models itself, which is slower."""
         self.token = ""
         self.programs: dict[str, Program] = {}
         self._guests = [builds[name] for name in order.guests]
+        self._is_as_installed = order.is_as_installed
         self.hub: Hub | None = None
         if "jarvis" in order.guests:
             self._furnish_the_home(builds["jarvis"])
         if "second-brain" in order.guests:
             self._set_up_the_notes()
+        if "meeting-notes" in order.guests:
+            self._set_up_the_meetings()
         self._write_commands()
         for name in SERVICES:
             if name in order.services:
@@ -134,6 +151,57 @@ class Lab:
         }
         _write_toml(folder / "settings.toml", {"": lines})
 
+    def _set_up_the_meetings(self) -> None:
+        folder = self.world.home / ".config/meeting-notes"
+        folder.mkdir(parents=True)
+        lines = {
+            "model_url": f"{self._url('model')}/v1",
+            "speaker_model": self.settings.models / "meeting-notes/nemotron-3-diarization.int8.onnx",
+            "transcribe": [str(self.world.bin / "cpu-voice"), "transcribe"],
+        }
+        _write_toml(folder / "settings.toml", {"": lines})
+
+    def put_script(self, name: str) -> None:
+        """Studio's own example, under another title, in the workspace of this house."""
+        studio = self.builds["studio"].folder
+        folder = self.world.home / "studio/named"
+        shutil.copytree(studio / "examples", folder, dirs_exist_ok=True)
+        script = (folder / "script.md").read_text(encoding="utf-8")
+        (folder / "script.md").write_text(re.sub(r"(?m)^title: .*$", f"title: {name}", script, count=1))
+
+    def room_voice(self, scene: Path) -> "subprocess.Popen[bytes]":
+        """Room Voice, hearing a file, on the same way to the voice as the phone."""
+        build, link = self.builds["room-voice"], self.links["phone"].port
+        folder = self.world.home / ".config/room-voice"
+        folder.mkdir(parents=True, exist_ok=True)
+        lines = {"orchestrator": f"http://127.0.0.1:{link}", "quiet_from": "00:00", "quiet_to": "00:00"}
+        _write_toml(folder / "settings.toml", {"": lines})
+        models = str(self.settings.models / "room-voice/livekit")
+        environment = self._environment(build, ROOM_VOICE_MODELS=models, PYTHONUNBUFFERED="1")
+        words = f"PYTHONPATH={environment['PYTHONPATH']}"
+        command = ["/usr/bin/env", words, build.python, "-m", "room_voice", "run", "--scene", str(scene)]
+        return subprocess.Popen(
+            self._fence([link]).command(command),
+            env={**environment, "PYTHONPATH": str(OWN_SOURCE)},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+
+    def plain_environment(self) -> dict[str, str]:
+        """For a program that is none of the projects, such as a browser."""
+        return {
+            "HOME": str(self.world.home),
+            "TMPDIR": str(self.world.tmp),
+            "PATH": "/usr/bin:/bin",
+            "TZ": self.settings.time_zone,
+            "LANG": "C.UTF-8",
+            "XDG_RUNTIME_DIR": str(self.world.tmp),
+            "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nowhere",
+            "CUDA_VISIBLE_DEVICES": "",
+        }
+
     # The programs
 
     def _environment(self, build: Build, **more: str) -> dict[str, str]:
@@ -181,7 +249,8 @@ class Lab:
 
     def _voice(self) -> Program:
         world, build = self.world, self.builds["orchestrator"]
-        entries = (build.folder / "agents.toml").read_text(encoding="utf-8")
+        source = self.settings.installed_registry if self._is_as_installed else build.folder / "agents.toml"
+        entries = source.read_text(encoding="utf-8")
         ours = (Path(__file__).parent / "stand_ins.toml").read_text(encoding="utf-8")
         (world.settings / "agents.toml").write_text(
             with_stand_ins(entries, "\n\n".join([ours, *self._guest_entries(entries)]))
@@ -192,13 +261,15 @@ class Lab:
             "model_url": self._url("model"),
             "speech_url": self._url("speech"),
             "agents": world.settings / "agents.toml",
-            "web": world.root / "web",
+            "web": self._web(),
+            "extra_hosts": [f"127.0.0.1:{self.links['phone'].port}"],
             "data": world.voice,
             "meaning": self.settings.models / "embeddings/bge-small-en-v1.5",
         }
         path = _write_toml(world.settings / "voice.toml", {"": lines})
         reach = [self.links["model"].port, self.links["speech"].port, self.ports["cockpit"]]
         reach += [self.links["hub"].port] if self.hub else []
+        reach += self._ears  # meeting-notes calls the command cpu-voice
         program = self._program("voice", ["serve", "--config", str(path)], reach, "/health")
         places = {
             "ORCHESTRATOR_PROJECTS": str(world.projects),
@@ -278,10 +349,18 @@ class Lab:
         program.environment = {**program.environment, "CPU_VOICE_MODELS": f"{self.settings.models}/cpu-voice"}
         return program
 
+    def _web(self) -> Path:
+        """The page that the voice serves: the app when it takes part, else an empty folder."""
+        app = next((each for each in self._guests if each.project == "orchestrator-app"), None)
+        return app.folder / "web" if app else self.world.root / "web"
+
     def _guest_entries(self, entries: str) -> list[str]:
         """What the guests want to have in the registry, unless the orchestrator knows them already."""
         found = [(build.folder / "docs/agent.toml").read_text(encoding="utf-8") for build in self._guests]
-        return [text for text in found if not agent_ids(text) & agent_ids(entries)]
+        known = agent_ids(entries)
+        return [
+            text.replace("/home/OWNER", str(self.world.home)) for text in found if not agent_ids(text) & known
+        ]
 
     # Commands that the programs call by name
 
@@ -300,6 +379,11 @@ class Lab:
         for guest in self._guests:
             module = guest.project.replace("-", "_")
             self._command(guest.project, f"PYTHONPATH={guest.source} exec {guest.python} -m {module}")
+            # registries also name programs by where they are installed
+            for place in (f"projects/{guest.project}", f"apps/{guest.project}/current"):
+                path = self.world.home / place
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.symlink_to(guest.folder)
 
     def _command(self, name: str, words: str) -> None:
         path = self.world.bin / name

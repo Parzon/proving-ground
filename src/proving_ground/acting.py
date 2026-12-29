@@ -15,11 +15,14 @@ import urllib.error
 import urllib.request
 from collections import Counter
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
+from proving_ground.devices import DeviceSteps
 from proving_ground.judging import judge_talk, judge_text
 from proving_ground.lab import Lab
-from proving_ground.phone import Phone, Reply, Talk, turn_of_news
+from proving_ground.phone import Phone, PhoneError, Reply, Talk, turn_of_news
 from proving_ground.scenario import Scenario, Step
 from proving_ground.sound import VOICES, Sound, SoundError
 from proving_ground.world import count
@@ -36,7 +39,7 @@ def patience() -> float:
     return max(1.0, os.getloadavg()[0] / (os.cpu_count() or 1))
 
 
-class Stage:
+class Stage(DeviceSteps):
     """One run of one scenario. Steps that happen "together" run in threads."""
 
     def __init__(self, lab: Lab, sound: Sound, scenario: Scenario) -> None:
@@ -71,6 +74,13 @@ class Stage:
         for thread in threads:
             thread.join()
         return [problem for problems in found for problem in problems]
+
+    def _then(self, steps: tuple[Step, ...], _: dict[str, Any]) -> list[str]:
+        """One after the other, for a second story beside the first one. The first problem ends it."""
+        for step in steps:
+            if problems := self.do(step):
+                return [f"{step}: {problem}" for problem in problems]
+        return []
 
     # To the voice
 
@@ -201,6 +211,26 @@ class Stage:
             thread.join()
         return [phone.follow(turn_of_news(item), LONGEST_ANSWER) for phone in won]
 
+    def _choices(self, pairs: list[list[str]], options: dict[str, Any]) -> list[str]:
+        """Pairs of a typed sentence and the agents that must be asked, joined by "+", "" for none. All are tried."""
+        wrong = []
+        for number, (said, wanted) in enumerate(pairs):
+            phone = self.phone.as_device("tablet", f"choice-{number}")
+            talk = phone.follow(phone.say(said).json["id"], LONGEST_ANSWER, listens=False)
+            turns = [talk.turn, *(job for job in self._jobs_now() if job["session"] == phone.session)]
+            asked = {step["agent"] for turn in turns for step in turn["steps"]} - {"voice"}
+            if asked != set(filter(None, wanted.split("+"))):
+                wrong.append(
+                    f"{said!r} went to {'+'.join(sorted(asked)) or 'nobody'}, not {wanted or 'nobody'}"
+                )
+        right = len(pairs) - len(wrong)
+        if right >= options.get("at_least", len(pairs)):
+            return []
+        return [f"{right} of {len(pairs)} sentences went to the right agent: " + "; ".join(wrong)]
+
+    def _jobs_now(self) -> list[dict[str, Any]]:
+        return list(self.phone.again("GET", "/api/jobs").json.get("jobs", []))
+
     def _door(self, text: str, options: dict[str, Any]) -> list[str]:
         """Ask through the second door, the one that programs such as Home Assistant know."""
         body = json.dumps({"model": "voice", "messages": [{"role": "user", "content": text}]}).encode()
@@ -296,8 +326,7 @@ class Stage:
 
     def _jobs(self, state: str, options: dict[str, Any]) -> list[str]:
         def look() -> int:
-            jobs = self.phone.again("GET", "/api/jobs").json.get("jobs", [])
-            return sum(job["state"] == state for job in jobs)
+            return sum(job["state"] == state for job in self._jobs_now())
 
         return self._until_it_is(f"jobs that are {state}", options, look)
 
@@ -353,10 +382,7 @@ class Stage:
         Not our computer voices: alone, such a short word is said badly by them, and another recogniser hears the same
         wrong words. That would judge the mouth and not the ears.
         """
-        folder = self.sound.folder.with_name("people") / word
-        clips = sorted(folder.glob("*.wav"))
-        if not clips:
-            raise SoundError(f"no recordings in {folder}; tools/take_real_words.py puts them there")
+        clips = self._clips(word)
         ears = Sound(f"http://127.0.0.1:{self.lab.links['speech'].port}", self.sound.folder)
         pattern = re.compile(options["understood_as"], re.IGNORECASE)
         heard = [ears.heard(clip.read_bytes()).strip(" .,!?") for clip in clips]
@@ -365,6 +391,40 @@ class Stage:
         if right >= options.get("at_least", len(clips)):
             return []
         return [f"{word!r} was understood from {right} of {len(clips)} people; the others: {dict(wrong)}"]
+
+    def _clips(self, word: str) -> list[Path]:
+        folder = self.sound.folder.with_name("people") / word
+        clips = sorted(folder.glob("*.wav"))
+        if not clips:
+            raise SoundError(f"no recordings in {folder}; tools/take_real_words.py puts them there")
+        return clips
+
+    def _people_answer(self, word: str, options: dict[str, Any]) -> list[str]:
+        """The voice asks "Switch on the ceiling fan?", hears a real person say `word`, and so many times over. Counts
+        how often the fan was switched on."""
+        clips = self._clips(word)[: options.get("clips", 20)]
+        ask = self.sound.recording("Turn on the ceiling fan.", "af_heart", "quiet")
+
+        def answered(number: int) -> tuple[str, bool]:
+            phone = self.phone.as_device(f"{word}-{number}", f"{word}-{number}")
+            asked = phone.follow(phone.hear(ask).json["id"], LONGEST_ANSWER)
+            if not (asked.turn.get("confirm") or {}).get("id"):
+                raise PhoneError(f"the voice did not ask about the fan: {asked.turn.get('text')!r}")
+            reply = phone.hear(
+                clips[number].read_bytes(), spoke_seconds=0.0
+            )  # after the question, not over it
+            talk = phone.follow(reply.json["id"], LONGEST_ANSWER)
+            return str(talk.turn["heard"]), "fan is on" in talk.turn["text"]
+
+        with ThreadPoolExecutor(3) as threads:
+            found = list(threads.map(answered, range(len(clips))))
+        done = [heard for heard, is_on in found if is_on]
+        others = Counter(heard for heard, is_on in found if not is_on)
+        if options.get("at_least", 0) <= len(done) <= options.get("at_most", len(clips)):
+            return []
+        return [
+            f"after {word!r} the fan went on {len(done)} of {len(clips)} times {dict(Counter(done))}; else heard {dict(others)}"
+        ]
 
     # Trouble
 

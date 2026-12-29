@@ -141,3 +141,49 @@ steps = [
   { say = "What is waiting for me?", voice = "af_heart", agents = ["day"], state = "done", answers = ["piano teacher"], within = 20 },
   { say = "What waits for my approval?", voice = "af_heart", agents = ["content"], state = "done", within = 30 },
 ]
+
+[[scenario]]
+id = "from-a-voice-note-to-an-answer"
+title = "The longest way: a voice note through the Apple Bridge is found again by a spoken question"
+services = ["voice", "bridge"]
+guests = ["second-brain"]
+uses_model = true
+seconds = 200
+steps = [
+  { note = "The roofer wants four hundred and eighty euros for the gutter, and he comes on the second of March.", voice = "bf_emma", noise = "room" },
+  { count = "notes", with = "roofer gutter", is = 1, within = 30 },
+  { say = "How much does the roofer want for the gutter?", voice = "am_michael", noise = "room", agents = ["notes"], state = "done", answers = ["480|four hundred (and )?eighty"], within = 90 },
+  { say = "When does the roofer come?", voice = "am_michael", noise = "room", agents = ["notes"], state = "done", answers = ["march"], within = 90 },
+]
+
+[[scenario]]
+id = "note-by-voice-and-back"
+title = "A note made by voice is found again by a spoken question from another device"
+guests = ["second-brain"]
+uses_model = true
+seconds = 150
+steps = [
+  { say = "Make a note, the piano tuner costs ninety euros.", voice = "af_heart", agents = ["notes"], state = "done", within = 30 },
+  { say = "What does the piano tuner cost?", voice = "bf_emma", device = "tablet", session = "kitchen", agents = ["notes"], state = "done", answers = ["90|ninety"], within = 90 },
+]
+
+[[scenario]]
+id = "notes-do-not-know"
+title = "What is not in the notes is not invented"
+guests = ["second-brain"]
+uses_model = true
+seconds = 150
+steps = [
+  { say = "What do my notes say about the boat?", voice = "bf_emma", agents = ["notes"], state = "done", answers = ["no|not|nothing"], never = ["the boat (is|costs|was)"], within = 90 },
+]
+
+[[scenario]]
+id = "quiz-by-voice"
+title = "A whole exchange with The Tutor: question, right answer with sureness, next question, stop, and the server again"
+guests = ["the-tutor"]
+steps = [
+  { say = "Quiz me.", voice = "am_michael", agents = ["tutor"], state = "done", answers = ["\\?"], within = 15 },
+  { say = "When it is called, and I am ninety percent sure.", voice = "am_michael", agents = ["tutor"], state = "done", answers = ["right"], never = ["wrong", "not right"], within = 15 },
+  { say = "Stop.", voice = "af_heart", agents = [], state = "done", within = 10 },
+  { say = "What time is it?", voice = "am_michael", agents = [], state = "done", answers = ["it is \\d+:"], within = 10 },
+]

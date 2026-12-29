@@ -32,6 +32,20 @@ Optional for a scenario: `guests = ["the-tutor"]` (projects without a service th
 
 What may be expected: `state` and `kind` (several with `|`), `agents` (exactly these were asked), `answers` (patterns that must be there), `never` (patterns that must not), `spoken` and `never_spoken` (the same, but only in what was said aloud), `tap` (does the question need the button), `heard`, `problem`, `within` (seconds to the end), `starts_within` (seconds to the first sound), `status` (HTTP). Time limits are meant for a quiet machine and are stretched by the load: twice as long at a load of twice the processors.
 
+## The owner uses a device
+
+| Word | What happens |
+|---|---|
+| `app` | The iPhone app in a real Chrome: `open` (its microphone hears `hears`: sentences, and numbers for seconds of silence; `mode = "free"` for hands-free), `press` and `release` the globe, `type` (`text`), `yes`, `stop`, `leave` and `come back`, `reload` |
+| `app_shows` | Wait until the words are on its screen; `gone = true`: until they are not |
+| `app_is` | Wait until it is `speaking`, `silent`, `listening` or `deaf` (microphone closed) |
+| `room` | Room Voice hears these sentences and silences and answers aloud; `talks` says how many requests it must have sent |
+| `meeting` | A recording of these lines lies in the owner's folder: "bf_emma: Good morning." |
+| `script` | A script with this title lies in Studio's workspace |
+| `choices` | Pairs of a sentence and the agents that must get it. All are tried; `at_least` says how many must be right |
+
+With `registry = "installed"` the voice has a copy of the owner's own list of agents, in its order, and not the one of the orchestrator's repository.
+
 ## The owner sends to the Apple Bridge
 
 `note` (a voice note), `notes` (the same sentence by five voices, quiet and in a room), `send` (text), `link`, `ask` (a question), `today`.
@@ -45,6 +59,7 @@ What may be expected: `state` and `kind` (several with `|`), `agents` (exactly t
 | `jobs` | The voice's background jobs in this state |
 | `record` | Lines of `recorder last` under this heading |
 | `lamp`, `orders` | What a device of the invented home is ("on", "off"); how many orders for it came |
+| `people_answer` | The voice asks "Switch on the ceiling fan?" and hears real people say this one word (`clips` of them); `at_least` and `at_most` say how often the fan may go on |
 | `people` | Gives the speech service 60 recordings of real people who say one word, and counts how often it is understood |
 
 `with` holds words that must all be there, `is` the exact number (1 when left out), `within` how many seconds it may take to get there, `stays` how long it must stay so (1). "Exactly one" is the point: it finds what is lost and what is doubled.
@@ -60,7 +75,7 @@ What may be expected: `state` and `kind` (several with `|`), `agents` (exactly t
 | `damage` | 64 bytes in the middle of a file: facts, newest turn, newest record, recorder, journal |
 | `work` | A job under `recorder run`, with `kill_after` killed in the middle |
 | `pause`, `until` | Wait so many seconds; wait for a state of the last turn, or for "oven begun" |
-| `together` | A list of steps at the same moment |
+| `together`, `then` | A list of steps at the same moment; one after the other, inside a `together` |
 
 ## Always checked
 

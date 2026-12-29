@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from proving_ground.devices import GESTURES
 from proving_ground.lab import GUESTS, SERVICES
 from proving_ground.link import LOSE_ANSWER, LOSE_REQUEST, STATES
 from proving_ground.sound import NOISES, VOICES
@@ -32,6 +33,9 @@ _DEVICE = {"device", "session", "listens", "follow"}
 _SPOKEN = {"voice", "noise", "heard", "spoke_ago"}
 _COUNT = {"with", "is", "within", "stays"}
 
+PEOPLE_SAY = ("yes", "no", "stop", "up", "down", "left", "on", "off", "go")
+"""The words of which there are recordings of real people."""
+
 VERBS: dict[str, set[str]] = {
     # to the voice
     "say": _ANSWER | _DEVICE | _SPOKEN,
@@ -41,6 +45,14 @@ VERBS: dict[str, set[str]] = {
     "news": {"items", "answers", "never", "within", "device", "together_with", "abandon"},
     "look": _ANSWER | _DEVICE,
     "door": {"answers", "never", "within", "status", "origin"},
+    "choices": {"at_least"},
+    # with devices
+    "app": {"hears", "noise", "mode", "text"},
+    "app_shows": {"within", "gone"},
+    "app_is": {"within"},
+    "room": {"voice", "noise", "answers", "never", "talks"},
+    "meeting": set(),
+    "script": set(),
     # to the Apple Bridge
     "note": {"voice", "noise", "status", "times"},
     "notes": set(),
@@ -55,6 +67,7 @@ VERBS: dict[str, set[str]] = {
     "record": _COUNT,
     "lamp": {"is", "within", "stays"},
     "orders": {"is", "within", "stays"},
+    "people_answer": {"clips", "at_least", "at_most"},
     "people": {"understood_as", "at_least"},
     # trouble
     "kill": set(),
@@ -69,6 +82,7 @@ VERBS: dict[str, set[str]] = {
     "pause": set(),
     "until": {"within"},
     "together": set(),
+    "then": set(),
 }
 """Every step has exactly one of these words; beside it stand the words that it allows."""
 
@@ -82,8 +96,11 @@ VALUES: dict[str, tuple[str, ...]] = {
     "lose": (LOSE_REQUEST, LOSE_ANSWER),
     "press": ("yes", "no", "stop"),
     "damage": ("facts", "newest turn", "newest record", "recorder", "journal"),
-    "people": ("yes", "no", "stop"),
+    "people": PEOPLE_SAY,
+    "people_answer": PEOPLE_SAY,
     "count": tuple(THINGS),
+    "app": ("open", *GESTURES),
+    "app_is": ("speaking", "silent", "listening", "deaf"),
     "voice": VOICES,
     "noise": (*NOISES, "television"),
 }
@@ -102,8 +119,9 @@ class Step:
     options: Mapping[str, Any] = field(default_factory=dict)
 
     def __str__(self) -> str:
-        shown = " + ".join(map(str, self.value)) if self.verb == "together" else str(self.value)
-        return f"{self.verb} {shown!r}" if self.verb != "together" else f"at once: {shown}"
+        if self.verb in ("together", "then"):
+            return f"{self.verb}: {', '.join(map(str, self.value))}"
+        return f"{self.verb} {str(self.value)!r}"
 
 
 @dataclass(frozen=True)
@@ -117,6 +135,8 @@ class Scenario:
     services: tuple[str, ...] = ("voice",)
     agents: tuple[str, ...] = ()
     guests: tuple[str, ...] = ()
+    registry: str = ""
+    """ "installed": with a copy of the registry that the owner's voice uses today."""
     clock: str = ""
     clock_zone: str = ""
     seconds: float = 90.0
@@ -153,6 +173,7 @@ def _scenario(entry: dict[str, Any], group: str, file: str) -> Scenario:
         "seconds",
         "uses_model",
         "guests",
+        "registry",
     }
     if unknown := set(entry) - known:
         raise ScenarioError(f"{where}: unknown word: {', '.join(sorted(unknown))}")
@@ -196,7 +217,7 @@ def _step(entry: Any, where: str) -> Step:
     for word in ("answers", "never", "spoken", "never_spoken"):
         for pattern in options.get(word, []):
             _check_pattern(pattern, where)
-    if verb == "together":
+    if verb in ("together", "then"):
         return Step(verb, tuple(_step(each, where) for each in entry[verb]))
     return Step(verb, entry[verb], options)
 

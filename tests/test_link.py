@@ -123,6 +123,14 @@ def test_slow_adds_a_delay_in_both_directions(link):
     assert 0.1 <= time.monotonic() - began < 1.5
 
 
+def test_slow_is_late_but_not_narrow(link):
+    link.become("slow")
+    body = bytes(3_000_000)  # about fifty pieces: one after the other they would take five seconds
+    began = time.monotonic()
+    assert ask(link, body=body, timeout=20) == b"took " + body
+    assert time.monotonic() - began < 2
+
+
 def test_an_unknown_state_is_an_error(link):
     with pytest.raises(ValueError, match="cannot be tired"):
         link.become("tired")
