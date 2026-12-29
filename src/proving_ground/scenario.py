@@ -106,6 +106,10 @@ VALUES: dict[str, tuple[str, ...]] = {
 }
 
 
+MOST_SHOWN = 70
+"""Letters of a step in the report: enough to find it."""
+
+
 class ScenarioError(ValueError):
     """The file has a mistake. str() says where and what."""
 
@@ -121,7 +125,9 @@ class Step:
     def __str__(self) -> str:
         if self.verb in ("together", "then"):
             return f"{self.verb}: {', '.join(map(str, self.value))}"
-        return f"{self.verb} {str(self.value)!r}"
+        shown = str(self.value)
+        shown = shown if len(shown) <= MOST_SHOWN else f"{shown[:MOST_SHOWN]} ..."
+        return f"{self.verb} {shown!r}"
 
 
 @dataclass(frozen=True)

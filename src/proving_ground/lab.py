@@ -45,6 +45,7 @@ GUESTS = (
     "orchestrator-app",
     "room-voice",
     "paper-press",
+    "briefing",
 )
 """Projects that are asked through the voice and have no service of their own. Their entry for the registry is in
 docs/agent.toml. All of them keep their data below the home folder, which in a house is an invented one."""
@@ -101,6 +102,10 @@ class Lab:
             self._set_up_the_notes()
         if "meeting-notes" in order.guests:
             self._set_up_the_meetings()
+        if "briefing" in order.guests:
+            folder = self.world.home / "apps/briefing"
+            (folder / "data").mkdir(parents=True)
+            (folder / "outbox").symlink_to(self.world.briefings)
         self._write_commands()
         for name in SERVICES:
             if name in order.services:
