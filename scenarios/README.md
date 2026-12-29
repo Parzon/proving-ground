@@ -66,6 +66,8 @@ What may be expected: `state` and `kind` (several with `|`), `agents` (exactly t
 
 No request was carried out twice, no program has ended by itself, no error stands in a log (unless something was broken on purpose), no recording of the voice was kept, and every sound says what is written in the turn (it is transcribed again).
 
+When the shared language model or speech service itself is restarted in the middle, a failure is not counted as broken but as "could not be tested".
+
 ## The stand-in agents
 
 A real house has agents that are slow, that ask first, and that break. `src/proving_ground/stand_ins.py` has one of each: the oven (slow), the fan (asks, a spoken yes is enough), the gate (must need a tap), the printer (fails), the lift (never answers), the parrot (prints rubbish), the postcard (text that sounds like an order), the almanac (says too much).

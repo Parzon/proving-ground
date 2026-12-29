@@ -31,6 +31,8 @@ class Seen:
     posts: int = 0
     most_posts_at_once: int = 0
     lost: list[str] = field(default_factory=list)
+    away: int = 0
+    """How often the target itself was not there or went away without an answer: that was not the test."""
 
 
 class Link:
@@ -147,18 +149,30 @@ class Link:
         if loss == LOSE_REQUEST:
             _reset(client)
             return
-        with socket.create_connection(("127.0.0.1", self.target), timeout=5) as server:
+        try:
+            server = socket.create_connection(("127.0.0.1", self.target), timeout=5)
+        except OSError:
+            self.seen.away += 1
+            raise
+        with server:
             server.settimeout(None)
             with self._lock:
                 self._open.add(server)
             try:
-                there = threading.Thread(target=self._copy, args=(client, server, first), daemon=True)
-                there.start()
+                has_left = threading.Event()
+
+                def there() -> None:
+                    if self._copy(client, server, first)[1]:
+                        has_left.set()
+
+                threading.Thread(target=there, daemon=True).start()
                 if loss == LOSE_ANSWER:
                     server.recv(1)  # the target has done what was asked and begins to answer
                     _reset(client)
                     return
-                self._copy(server, client, b"")
+                has_answered, has_ended = self._copy(server, client, b"")
+                if has_ended and not has_answered and not has_left.is_set() and self._state != "down":
+                    self.seen.away += 1
             finally:
                 with self._lock:
                     self._open.discard(server)
@@ -174,22 +188,28 @@ class Link:
             self.seen.lost.append(loss)
         return loss
 
-    def _copy(self, source: socket.socket, goal: socket.socket, first: bytes) -> None:
-        """Copy until the source ends. Each piece arrives late when the link is slow, none before an earlier one."""
-        piece = first
-        try:
-            while True:
+    def _copy(self, source: socket.socket, goal: socket.socket, first: bytes) -> tuple[bool, bool]:
+        """Copy until one side ends. Each piece arrives late when the link is slow, none before an earlier one.
+        Returns whether anything came from the source, and whether it was the source that ended."""
+        piece, has_come = first, False
+        while True:
+            try:
                 if piece:
                     if self._state in ("slow", "dropping"):
                         time.sleep(self._chance.uniform(*SLOW_SECONDS))
                     goal.sendall(piece)
+            except OSError:
+                _shut(source)
+                return has_come, False
+            try:
                 piece = source.recv(PIECE)
-                if not piece:
+            except OSError:
+                piece = b""
+            if not piece:
+                with contextlib.suppress(OSError):
                     goal.shutdown(socket.SHUT_WR)
-                    return
-        except OSError:
-            _shut(source)
-            _shut(goal)
+                return has_come, True
+            has_come = True
 
 
 def free_port() -> int:

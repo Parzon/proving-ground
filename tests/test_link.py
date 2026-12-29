@@ -1,13 +1,14 @@
 """The link between two programs: passes on, loses exactly what it is told to lose, holds what is busy."""
 
 import http.client
+import socket
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from proving_ground.link import LOSE_ANSWER, LOSE_REQUEST, Link
+from proving_ground.link import LOSE_ANSWER, LOSE_REQUEST, Link, free_port
 
 
 class Target(BaseHTTPRequestHandler):
@@ -125,3 +126,34 @@ def test_slow_adds_a_delay_in_both_directions(link):
 def test_an_unknown_state_is_an_error(link):
     with pytest.raises(ValueError, match="cannot be tired"):
         link.become("tired")
+
+
+def test_a_target_that_is_not_there_is_noticed_and_a_link_that_is_down_is_not_its_fault(link, target):
+    ask(link)
+    link.become("down")
+    with pytest.raises(BROKEN):
+        ask(link)
+    assert link.seen.away == 0
+    gone = Link(free_port())
+    with pytest.raises(BROKEN):
+        ask(gone)
+    assert gone.seen.away == 1
+    gone.close()
+
+
+def test_a_target_that_ends_without_an_answer_is_noticed():
+    with socket.create_server(("127.0.0.1", 0)) as door:
+        link = Link(door.getsockname()[1])
+        threading.Thread(target=lambda: door.accept()[0].close(), daemon=True).start()
+        with pytest.raises(BROKEN):
+            ask(link)
+        assert link.seen.away == 1
+        link.close()
+
+
+def test_a_client_that_has_enough_is_not_the_targets_fault(link, target):
+    target.seconds = 0.5
+    with pytest.raises(BROKEN):
+        ask(link, timeout=0.1)
+    time.sleep(0.8)
+    assert link.seen.away == 0

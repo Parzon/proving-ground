@@ -108,11 +108,24 @@ def perform(scenario: Scenario, settings: Settings, builds: Mapping[str, Build],
             stage = Stage(lab, sound, scenario)
             problems = _play(stage, scenario, began)
             problems += _always(stage, sound)
+            away = _who_was_away(stage)
     except (SoundError, ProgramError, OSError) as error:
         return Attempt(
             (f"{type(error).__name__}: {error}",), time.monotonic() - began, (), folder, is_spoilt=True
         )
-    return Attempt(tuple(problems), time.monotonic() - began, _times(stage), folder)
+    if problems and away:
+        problems = [f"{away} went away in the middle, for everybody", *problems]
+    return Attempt(
+        tuple(problems), time.monotonic() - began, _times(stage), folder, is_spoilt=bool(problems and away)
+    )
+
+
+def _who_was_away(stage: Stage) -> str:
+    """The live service that all tests share and that was restarted meanwhile, "" when none was. It says nothing about
+    the projects. A speech service of the house's own is killed by the scenario itself and does not count."""
+    names = {"model": "the language model", "speech": "the speech service"}
+    shared = [name for name in names if name not in stage.lab.programs]
+    return " and ".join(names[name] for name in shared if stage.lab.links[name].seen.away)
 
 
 def _play(stage: Stage, scenario: Scenario, began: float) -> list[str]:
