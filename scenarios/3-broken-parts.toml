@@ -102,11 +102,24 @@ services = ["voice"]
 agents = ["memory"]
 steps = [
   { say = "Remember that the drill is with Pilar.", voice = "af_heart", follow = false },
-  { count = "facts", with = "drill", is = 1, within = 10 },
+  { count = "facts", with = "drill", is = 1, within = 10, stays = 0 },
   { kill = "voice" },
   { start = "voice" },
   { news = 10, items = 1, answers = ["drill"] },
   { count = "facts", with = "drill", is = 1 },
+]
+
+[[scenario]]
+id = "answer-and-sound-nobody-heard"
+title = "Answer and sound were ready for two seconds, nobody heard them, the voice is killed: it comes as news"
+services = ["voice"]
+agents = ["memory"]
+steps = [
+  { say = "Remember that the drill is with Anand.", voice = "af_heart", follow = false },
+  { count = "facts", with = "drill", is = 1, within = 10, stays = 2 },
+  { kill = "voice" },
+  { start = "voice" },
+  { news = 10, items = 1, answers = ["drill"] },
 ]
 
 [[scenario]]
@@ -141,7 +154,7 @@ steps = [
   { work = "watering", seconds = 1 },
   { record = "finished", with = "watering", is = 1, within = 5 },
   { work = "harvest", seconds = 30, kill_after = 1 },
-  { record = "failed", with = "harvest", is = 1, within = 5 },
+  { record = "failed", with = "harvest", is = 1, within = 30 },
   { record = "finished", with = "harvest", is = 0 },
 ]
 

@@ -184,9 +184,12 @@ class Link:
 
 
 def free_port() -> int:
-    """A port that nobody listens on now."""
-    with socket.create_server(("127.0.0.1", 0)) as door:
-        return int(door.getsockname()[1])
+    """A port that nobody listens on now. It lies below the range from which the kernel takes ports for outgoing
+    connections, so that nobody else gets it while a service is killed and started again."""
+    while True:
+        port = random.randrange(20_000, 32_000)  # noqa: S311
+        with contextlib.suppress(OSError), socket.create_server(("127.0.0.1", port)):
+            return port
 
 
 def _shut(each: socket.socket) -> None:
