@@ -25,6 +25,7 @@ from proving_ground.snapshot import Build
 from proving_ground.sound import Sound, SoundError
 from proving_ground.world import World, count
 
+TROUBLE = ("model", "speech", "kill", "damage")
 ERROR_IN_LOG = re.compile(r"^(Traceback \(most recent call last\)|ERROR.*|CRITICAL.*)", re.MULTILINE)
 
 
@@ -120,14 +121,16 @@ def _play(stage: Stage, scenario: Scenario, began: float) -> list[str]:
 
 
 def _always(stage: Stage, sound: Sound) -> list[str]:
-    """What must be true after every scenario, whatever it was about."""
+    """What must be true after every scenario, whatever it was about. Where something was broken on purpose, a program
+    may write into its log that it met an error."""
     world = stage.lab.world
+    is_troubled = any(step.verb in TROUBLE for step in stage.scenario.steps)
     problems = doubled(actions_of(world))
     for name, program in stage.lab.programs.items():
         if name not in stage.meant_to_end and not program.is_running:
             problems.append(f"{SERVICES[name]} has ended by itself: {program.last_words()}")
         log = program.log.read_text(encoding="utf-8", errors="replace") if program.log.exists() else ""
-        if found := ERROR_IN_LOG.search(log):
+        if not is_troubled and (found := ERROR_IN_LOG.search(log)):
             problems.append(f"an error is in the log of {SERVICES[name]}: {log[found.start() :][:300]!r}")
     if not _somebody_is_listening(stage) and (left := count(world, "recordings")):
         problems.append(f"{left} recordings of the owner's voice were kept")
