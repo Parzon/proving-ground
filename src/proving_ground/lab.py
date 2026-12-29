@@ -82,6 +82,8 @@ class Lab:
         self.hub: Hub | None = None
         if "jarvis" in order.guests:
             self._furnish_the_home(builds["jarvis"])
+        if "second-brain" in order.guests:
+            self._set_up_the_notes()
         self._write_commands()
         for name in SERVICES:
             if name in order.services:
@@ -121,6 +123,16 @@ class Lab:
         (folder / "hub.key").write_text(KEY)
         (folder / "hub.key").chmod(0o600)
         _write_toml(folder / "settings.toml", {"": {"hub": self._url("hub"), "token_file": "hub.key"}})
+
+    def _set_up_the_notes(self) -> None:
+        """Second Brain asks the language model itself, so it needs the way that leads there."""
+        folder = self.world.home / ".config/second-brain"
+        folder.mkdir(parents=True)
+        lines = {
+            "model_url": f"{self._url('model')}/v1",
+            "embedding_model": self.settings.models / "embeddings/multilingual-e5-small",
+        }
+        _write_toml(folder / "settings.toml", {"": lines})
 
     # The programs
 
