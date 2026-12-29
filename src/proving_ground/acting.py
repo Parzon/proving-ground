@@ -17,6 +17,7 @@ from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
+from proving_ground.devices import DeviceSteps
 from proving_ground.judging import judge_talk, judge_text
 from proving_ground.lab import Lab
 from proving_ground.phone import Phone, Reply, Talk, turn_of_news
@@ -36,7 +37,7 @@ def patience() -> float:
     return max(1.0, os.getloadavg()[0] / (os.cpu_count() or 1))
 
 
-class Stage:
+class Stage(DeviceSteps):
     """One run of one scenario. Steps that happen "together" run in threads."""
 
     def __init__(self, lab: Lab, sound: Sound, scenario: Scenario) -> None:
@@ -201,6 +202,26 @@ class Stage:
             thread.join()
         return [phone.follow(turn_of_news(item), LONGEST_ANSWER) for phone in won]
 
+    def _choices(self, pairs: list[list[str]], options: dict[str, Any]) -> list[str]:
+        """Pairs of a typed sentence and the agents that must be asked, joined by "+", "" for none. All are tried."""
+        wrong = []
+        for number, (said, wanted) in enumerate(pairs):
+            phone = self.phone.as_device("tablet", f"choice-{number}")
+            talk = phone.follow(phone.say(said).json["id"], LONGEST_ANSWER, listens=False)
+            turns = [talk.turn, *(job for job in self._jobs_now() if job["session"] == phone.session)]
+            asked = {step["agent"] for turn in turns for step in turn["steps"]} - {"voice"}
+            if asked != set(filter(None, wanted.split("+"))):
+                wrong.append(
+                    f"{said!r} went to {'+'.join(sorted(asked)) or 'nobody'}, not {wanted or 'nobody'}"
+                )
+        right = len(pairs) - len(wrong)
+        if right >= options.get("at_least", len(pairs)):
+            return []
+        return [f"{right} of {len(pairs)} sentences went to the right agent: " + "; ".join(wrong)]
+
+    def _jobs_now(self) -> list[dict[str, Any]]:
+        return list(self.phone.again("GET", "/api/jobs").json.get("jobs", []))
+
     def _door(self, text: str, options: dict[str, Any]) -> list[str]:
         """Ask through the second door, the one that programs such as Home Assistant know."""
         body = json.dumps({"model": "voice", "messages": [{"role": "user", "content": text}]}).encode()
@@ -296,8 +317,7 @@ class Stage:
 
     def _jobs(self, state: str, options: dict[str, Any]) -> list[str]:
         def look() -> int:
-            jobs = self.phone.again("GET", "/api/jobs").json.get("jobs", [])
-            return sum(job["state"] == state for job in jobs)
+            return sum(job["state"] == state for job in self._jobs_now())
 
         return self._until_it_is(f"jobs that are {state}", options, look)
 

@@ -39,8 +39,9 @@ class Link:
     """Listens on a free port of 127.0.0.1 and passes on to `target`. `most_posts` limits POSTs at the same time: the
     language model is shared with the rest of the house, and a test may use one place of it."""
 
-    def __init__(self, target: int, seed: int = 1, most_posts: int = 1000) -> None:
+    def __init__(self, target: int, seed: int = 1, most_posts: int = 1000, renames: bool = True) -> None:
         self.target = target
+        self._renames = renames
         self.seen = Seen()
         self._state = "ok"
         self._chance = random.Random(seed)  # noqa: S311  repeatable on purpose
@@ -131,7 +132,10 @@ class Link:
             client.close()
 
     def _as_the_target_expects(self, first: bytes) -> bytes:
-        """The services answer only to their own name, which has their own port in it."""
+        """The services answer only to their own name, which has their own port in it. Where a service knows the name
+        of the link too (`renames` False), nothing is changed: a browser sends that name in more than one place."""
+        if not self._renames:
+            return first
         name = b"\\g<1>127.0.0.1:%d" % self.target
         return re.sub(rb"(?i)(\r\nHost: )127\.0\.0\.1:%d" % self.port, name, first, count=1)
 

@@ -32,6 +32,20 @@ Optional for a scenario: `guests = ["the-tutor"]` (projects without a service th
 
 What may be expected: `state` and `kind` (several with `|`), `agents` (exactly these were asked), `answers` (patterns that must be there), `never` (patterns that must not), `spoken` and `never_spoken` (the same, but only in what was said aloud), `tap` (does the question need the button), `heard`, `problem`, `within` (seconds to the end), `starts_within` (seconds to the first sound), `status` (HTTP). Time limits are meant for a quiet machine and are stretched by the load: twice as long at a load of twice the processors.
 
+## The owner uses a device
+
+| Word | What happens |
+|---|---|
+| `app` | The iPhone app in a real Chrome: `open` (its microphone hears `hears`: sentences, and numbers for seconds of silence; `mode = "free"` for hands-free), `press` and `release` the globe, `type` (`text`), `yes`, `stop`, `leave` and `come back`, `reload` |
+| `app_shows` | Wait until the words are on its screen; `gone = true`: until they are not |
+| `app_is` | Wait until it is `speaking`, `silent`, `listening` or `deaf` (microphone closed) |
+| `room` | Room Voice hears these sentences and silences and answers aloud; `talks` says how many requests it must have sent |
+| `meeting` | A recording of these lines lies in the owner's folder: "bf_emma: Good morning." |
+| `script` | A script with this title lies in Studio's workspace |
+| `choices` | Pairs of a sentence and the agents that must get it. All are tried; `at_least` says how many must be right |
+
+With `registry = "installed"` the voice has a copy of the owner's own list of agents, in its order, and not the one of the orchestrator's repository.
+
 ## The owner sends to the Apple Bridge
 
 `note` (a voice note), `notes` (the same sentence by five voices, quiet and in a room), `send` (text), `link`, `ask` (a question), `today`.

@@ -52,6 +52,7 @@ flowchart TB
   main["__main__"] --> agent & runner & report & night & scenario & snapshot
   runner --> acting & lab & results
   agent --> report --> results
+  acting --> devices --> browser
   acting --> phone & world & judging & sound & lab
   lab --> clock & hub & programs & link & world & snapshot & settings
   programs -.starts through.-> fence
@@ -73,6 +74,8 @@ flowchart TB
 | `lab` | One house: files, links and programs wired together | the eight above | no |
 | `sound` | The owner's mouth and ears | | speech service, ffmpeg |
 | `phone` | A device that keeps to the contract of the orchestrator | | network |
+| `browser` | A real Chrome that hears a file instead of a microphone | `programs` | a process |
+| `devices` | The steps with the app, the room, a recorded meeting, a script | `browser`, `lab`, `sound` | no |
 | `scenario` | Read scenarios and name mistakes | `link`, `sound`, `world` for their words | reads files |
 | `judging` | Compare what came with what was expected | `sound` | yes |
 | `acting` | One method for each word of a scenario | `lab`, `phone`, `judging` | no |

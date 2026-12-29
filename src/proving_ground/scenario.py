@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from proving_ground.devices import GESTURES
 from proving_ground.lab import GUESTS, SERVICES
 from proving_ground.link import LOSE_ANSWER, LOSE_REQUEST, STATES
 from proving_ground.sound import NOISES, VOICES
@@ -41,6 +42,14 @@ VERBS: dict[str, set[str]] = {
     "news": {"items", "answers", "never", "within", "device", "together_with", "abandon"},
     "look": _ANSWER | _DEVICE,
     "door": {"answers", "never", "within", "status", "origin"},
+    "choices": {"at_least"},
+    # with devices
+    "app": {"hears", "noise", "mode", "text"},
+    "app_shows": {"within", "gone"},
+    "app_is": {"within"},
+    "room": {"voice", "noise", "answers", "never", "talks"},
+    "meeting": set(),
+    "script": set(),
     # to the Apple Bridge
     "note": {"voice", "noise", "status", "times"},
     "notes": set(),
@@ -84,6 +93,8 @@ VALUES: dict[str, tuple[str, ...]] = {
     "damage": ("facts", "newest turn", "newest record", "recorder", "journal"),
     "people": ("yes", "no", "stop"),
     "count": tuple(THINGS),
+    "app": ("open", *GESTURES),
+    "app_is": ("speaking", "silent", "listening", "deaf"),
     "voice": VOICES,
     "noise": (*NOISES, "television"),
 }
@@ -117,6 +128,8 @@ class Scenario:
     services: tuple[str, ...] = ("voice",)
     agents: tuple[str, ...] = ()
     guests: tuple[str, ...] = ()
+    registry: str = ""
+    """ "installed": with a copy of the registry that the owner's voice uses today."""
     clock: str = ""
     clock_zone: str = ""
     seconds: float = 90.0
@@ -153,6 +166,7 @@ def _scenario(entry: dict[str, Any], group: str, file: str) -> Scenario:
         "seconds",
         "uses_model",
         "guests",
+        "registry",
     }
     if unknown := set(entry) - known:
         raise ScenarioError(f"{where}: unknown word: {', '.join(sorted(unknown))}")

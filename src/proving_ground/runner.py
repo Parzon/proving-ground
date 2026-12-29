@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from proving_ground.acting import Stage
+from proving_ground.browser import BrowserError
 from proving_ground.judging import doubled, judge_sounds
 from proving_ground.lab import SERVICES, Lab, Order, agent_ids
 from proving_ground.phone import PhoneError
@@ -86,6 +87,12 @@ def _with(result: Result, state: str, attempt: Attempt) -> Result:
     )
 
 
+def order_of(scenario: Scenario) -> Order:
+    """What the house of this scenario needs."""
+    is_as_installed = scenario.registry == "installed"
+    return Order(scenario.services, scenario.guests, is_as_installed, scenario.clock, scenario.clock_zone)
+
+
 def missing_part(scenario: Scenario, builds: Mapping[str, Build]) -> str:
     """What a scenario needs and is not there yet, "" when it can be played."""
     for service in scenario.services:
@@ -106,12 +113,14 @@ def perform(scenario: Scenario, settings: Settings, builds: Mapping[str, Build],
     began = time.monotonic()
     folder = ""
     try:
-        with Lab(
-            settings, builds, Order(scenario.services, scenario.guests, scenario.clock, scenario.clock_zone)
-        ) as lab:
+        with Lab(settings, builds, order_of(scenario)) as lab:
             folder = str(lab.world.root)
             stage = Stage(lab, sound, scenario)
-            problems = _play(stage, scenario, began)
+            try:
+                problems = _play(stage, scenario, began)
+            finally:
+                errors = stage.close_devices()
+            problems += errors
             problems += _always(stage, sound)
             away = _who_was_away(stage)
     except (SoundError, ProgramError, OSError) as error:
@@ -140,7 +149,7 @@ def _play(stage: Stage, scenario: Scenario, began: float) -> list[str]:
             return [f"step {number} ({step}): the scenario took longer than {scenario.seconds:g} s"]
         try:
             problems = stage.do(step)
-        except PhoneError as error:
+        except (PhoneError, BrowserError) as error:
             problems = [str(error)]
         if problems:
             return [f"step {number} ({step}): {problem}" for problem in problems]

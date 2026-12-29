@@ -23,6 +23,9 @@ class Settings:
     own: Path
     projects: Path = Path("~/projects")
     models: Path = Path("~/local-ai/models-cpu")
+    installed_registry: Path = Path("~/apps/orchestrator/config/agents.toml")
+    """What the owner's voice may ask today. It is only read."""
+
     nightshift: Path = Path("/opt/local-ai/nightshift/nightshift.py")
     interpreters: tuple[Path, ...] = (Path("~/.local/share/uv/python"),)
     time_zone: str = "Asia/Kolkata"

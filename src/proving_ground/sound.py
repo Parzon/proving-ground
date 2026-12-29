@@ -5,14 +5,20 @@ Both use the speech service of the house. A recording is made once and kept, so 
 
 import difflib
 import hashlib
+import io
 import json
+import random
 import re
 import subprocess
 import tempfile
 import urllib.error
 import urllib.request
+import wave
+from array import array
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 VOICES = ("af_heart", "af_bella", "am_michael", "bf_emma", "bm_george")
 NOISES = {"quiet": 0.0, "room": 0.012, "kitchen": 0.04}
@@ -22,6 +28,7 @@ TELEVISION = (
     "And now the weather. Rain in the west, and in the evening some wind from the sea, with ten degrees."
 )
 SECONDS = 60.0
+MICROPHONE_RATE = 16_000
 
 
 class SoundError(Exception):
@@ -61,6 +68,32 @@ class Sound:
             _ffmpeg(["-f", "lavfi", "-i", noise], path)
         return path.read_bytes()
 
+    def scene(
+        self, parts: Sequence[Any], voice: str = "am_michael", noise: str = "quiet", gap: float = 0.0
+    ) -> bytes:
+        """What a microphone hears for a while: sentences, and numbers for seconds in which nobody speaks. A sentence
+        may name its speaker: "bf_emma: Good morning.". 16,000 samples a second, 16 bits, one channel."""
+        samples = array("h")
+        for part in parts:
+            if isinstance(part, str):
+                named = re.fullmatch(rf"({'|'.join(VOICES)}): (.+)", part)
+                who, text = (named[1], named[2]) if named else (voice, part)
+                samples.extend(_samples(_as_microphone(self.speak(text, who))))
+            samples.extend(
+                array("h", bytes(2 * round(MICROPHONE_RATE * (gap if isinstance(part, str) else part))))
+            )
+        chance = random.Random(1)  # noqa: S311  the same noise every time
+        loud = 32767 * NOISES[noise]
+        if loud:
+            samples = array(
+                "h", (max(-32768, min(32767, round(each + chance.gauss(0, loud / 3)))) for each in samples)
+            )
+        out = io.BytesIO()
+        with wave.open(out, "wb") as file:
+            file.setparams((1, 2, MICROPHONE_RATE, 0, "NONE", ""))
+            file.writeframes(samples.tobytes())
+        return out.getvalue()
+
     def speak(self, text: str, voice: str) -> bytes:
         """`text` as WAV."""
         return self._post("/speak", json.dumps({"text": text, "voice": voice}).encode(), "application/json")
@@ -98,6 +131,21 @@ class Sound:
                 second = "[1]anull[b]"
             mix = f"[0]adelay=250:all=1,apad=pad_dur=0.3[a];{second};[a][b]amix=duration=first:normalize=0"
             _ffmpeg([*inputs, "-filter_complex", mix], path)
+
+
+def _as_microphone(sound: bytes) -> bytes:
+    """A sound as WAV with 16,000 samples a second."""
+    command = ["ffmpeg", "-v", "error", "-i", "-", "-ac", "1", "-ar", str(MICROPHONE_RATE), "-f", "wav", "-"]
+    done = subprocess.run(command, input=sound, capture_output=True, timeout=60, check=False)
+    if done.returncode:
+        raise SoundError(f"ffmpeg: {done.stderr.decode(errors='replace')[-200:]}")
+    return done.stdout
+
+
+def _samples(sound: bytes) -> array[int]:
+    """The samples of a WAV that ffmpeg wrote into a pipe: its header does not know the length."""
+    start = sound.index(b"data") + 8
+    return array("h", sound[start : start + (len(sound) - start) // 2 * 2])
 
 
 def _ffmpeg(arguments: list[str], path: Path) -> None:
