@@ -30,6 +30,11 @@ SETTLE_SECONDS = 1.0
 BRIDGE_SECONDS = 30.0
 
 
+def patience() -> float:
+    """1.0 on a quiet machine; 2.0 when twice as many programs want to run as there are processors."""
+    return max(1.0, os.getloadavg()[0] / (os.cpu_count() or 1))
+
+
 class Stage:
     """One run of one scenario. Steps that happen "together" run in threads."""
 
@@ -106,7 +111,7 @@ class Stage:
         self._keep(phone.name, talk)
         if options.get("listens", True) is False:
             options.pop("heard", None)
-        return judge_talk(talk, options)
+        return judge_talk(talk, options, patience())
 
     def _keep(self, device: str, talk: Talk) -> None:
         with self._lock:

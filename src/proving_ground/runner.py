@@ -5,6 +5,7 @@ and "always broken" is another message than "sometimes". Both attempts count; a 
 """
 
 import json
+import os
 import re
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -46,7 +47,8 @@ def try_scenario(
 ) -> Result:
     """The result of a scenario; `blank` has what is the same for the whole run. `perform` is called once or twice."""
     result = replace(blank, scenario=scenario.id, title=scenario.title, group=scenario.group)
-    result = replace(result, at=datetime.now(UTC).isoformat(timespec="seconds"))
+    load = round(os.getloadavg()[0], 1)
+    result = replace(result, at=datetime.now(UTC).isoformat(timespec="seconds"), load=load)
     why = missing(scenario)
     if why:
         return replace(result, state=WAITS, problems=(why,))

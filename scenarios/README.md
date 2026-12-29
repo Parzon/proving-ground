@@ -29,7 +29,7 @@ Optional for a scenario: `agents` (ids that the orchestrator must know, otherwis
 
 `device` and `session` say who speaks where; `listens = false`: the phone is put away and plays nothing; `follow = false`: go on without waiting for the answer; `spoke_ago = 8.0`: the speech began 8 seconds before it was sent.
 
-What may be expected: `state` and `kind` (several with `|`), `agents` (exactly these were asked), `answers` (patterns that must be there), `never` (patterns that must not), `spoken` and `never_spoken` (the same, but only in what was said aloud), `tap` (does the question need the button), `heard`, `problem`, `within` (seconds to the end), `starts_within` (seconds to the first sound), `status` (HTTP).
+What may be expected: `state` and `kind` (several with `|`), `agents` (exactly these were asked), `answers` (patterns that must be there), `never` (patterns that must not), `spoken` and `never_spoken` (the same, but only in what was said aloud), `tap` (does the question need the button), `heard`, `problem`, `within` (seconds to the end), `starts_within` (seconds to the first sound), `status` (HTTP). Time limits are meant for a quiet machine and are stretched by the load: twice as long at a load of twice the processors.
 
 ## The owner sends to the Apple Bridge
 

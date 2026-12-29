@@ -78,3 +78,8 @@ def test_the_same_request_begun_twice_is_the_worst():
 )
 def test_numbers_in_words_become_digits(said, words):
     assert words_of(said) == words.split()
+
+
+def test_a_busy_machine_gets_more_time():
+    assert len(judge_talk(talk(), {"within": 2, "starts_within": 0.6})) == 2
+    assert judge_talk(talk(), {"within": 2, "starts_within": 0.6}, patience=2.0) == []

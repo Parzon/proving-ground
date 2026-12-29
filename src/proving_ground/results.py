@@ -35,6 +35,8 @@ class Result:
     """For each spoken request: how it was decided, seconds to the first sound and to the first word of the answer."""
 
     folder: str = ""
+    load: float = 0.0
+    """How many programs wanted to run at the time, as `uptime` says it."""
 
 
 def add(path: Path, result: Result) -> None:

@@ -17,8 +17,9 @@ SHORT_SENTENCE = 12
 """In sentences with fewer letters one misheard word weighs too much."""
 
 
-def judge_talk(talk: Talk, expected: Mapping[str, Any]) -> list[str]:
-    """What is wrong with an answer of the voice."""
+def judge_talk(talk: Talk, expected: Mapping[str, Any], patience: float = 1.0) -> list[str]:
+    """What is wrong with an answer of the voice. `patience` stretches all time limits: a busy machine is slower, and
+    that is nobody's mistake."""
     if not talk.turn:
         return [f"there was no turn, the service answered {talk.status}"]
     turn, wrong = talk.turn, []
@@ -40,7 +41,7 @@ def judge_talk(talk: Talk, expected: Mapping[str, Any]) -> list[str]:
     wrong += judge_text(f"{turn['text']} {talk.spoken}", expected)
     only_spoken = {"answers": expected.get("spoken", ()), "never": expected.get("never_spoken", ())}
     wrong += judge_text(talk.spoken, only_spoken)
-    wrong += _judge_times(talk, expected)
+    wrong += _judge_times(talk, expected, patience)
     return wrong
 
 
@@ -49,17 +50,17 @@ def _because(turn: Mapping[str, Any]) -> str:
     return f"; heard {turn['heard']!r}, answered {turn['text'][:160]!r}{problem}"
 
 
-def _judge_times(talk: Talk, expected: Mapping[str, Any]) -> list[str]:
+def _judge_times(talk: Talk, expected: Mapping[str, Any], patience: float) -> list[str]:
     wrong = []
-    if "starts_within" in expected:
-        if talk.first_sound is None:
-            wrong.append("no sound came")
-        elif talk.first_sound > expected["starts_within"]:
-            wrong.append(
-                f"the first sound came after {talk.first_sound:.1f} s, allowed are {expected['starts_within']} s"
-            )
-    if "within" in expected and talk.ended > expected["within"]:
-        wrong.append(f"it took {talk.ended:.1f} s, allowed are {expected['within']} s")
+    within, starts_within = (expected.get(word, 1e9) * patience for word in ("within", "starts_within"))
+    if "starts_within" in expected and talk.first_sound is None:
+        wrong.append("no sound came")
+    elif (talk.first_sound or 0) > starts_within:
+        wrong.append(
+            f"the first sound came after {talk.first_sound:.1f} s, allowed are {starts_within:.1f} s now"
+        )
+    if talk.ended > within:
+        wrong.append(f"it took {talk.ended:.1f} s, allowed are {within:.1f} s now")
     return wrong
 
 

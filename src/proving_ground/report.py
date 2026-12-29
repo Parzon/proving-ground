@@ -1,5 +1,6 @@
 """The report: what a busy person must know in twenty seconds, then what a builder needs to repeat it. Pure text."""
 
+import os
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -98,7 +99,7 @@ def _short(text: str) -> str:
 
 
 def _measured(results: Sequence[Result]) -> list[str]:
-    lines = []
+    lines = [_busy(results)]
     for how, words in (("at once", "without the model"), ("model", "with the model")):
         times = [(first, answer) for result in results for kind, first, answer in result.times if kind == how]
         if times:
@@ -109,6 +110,13 @@ def _measured(results: Sequence[Result]) -> list[str]:
                 f"slowest {slowest:.1f} s ({len(times)} requests)"
             )
     return lines
+
+
+def _busy(results: Sequence[Result]) -> str:
+    loads = [result.load for result in results if result.load]
+    if not loads:
+        return "How busy the machine was is not known."
+    return f"The machine had a load of {min(loads):.0f} to {max(loads):.0f} on {os.cpu_count()} processors; times are to be read with that."
 
 
 def _tested(results: Sequence[Result]) -> list[str]:
