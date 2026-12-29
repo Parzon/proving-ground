@@ -45,7 +45,7 @@ What may be expected: `state` and `kind` (several with `|`), `agents` (exactly t
 | `jobs` | The voice's background jobs in this state |
 | `record` | Lines of `recorder last` under this heading |
 | `lamp`, `orders` | What a device of the invented home is ("on", "off"); how many orders for it came |
-| `words` | Says one word with every voice in every noise and counts how often it is understood |
+| `people` | Gives the speech service 60 recordings of real people who say one word, and counts how often it is understood |
 
 `with` holds words that must all be there, `is` the exact number (1 when left out), `within` how many seconds it may take to get there, `stays` how long it must stay so (1). "Exactly one" is the point: it finds what is lost and what is doubled.
 

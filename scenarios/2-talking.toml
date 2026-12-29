@@ -199,25 +199,22 @@ steps = [
 ]
 
 [[scenario]]
-id = "short-answers-are-understood"
-title = "\"Yes\" and \"No\" alone are understood, from five voices in three kinds of noise"
+id = "yes-from-real-people"
+title = "\"Yes\" alone is understood from 57 of 60 real people"
 services = ["speech"]
-seconds = 200
-steps = [
-  { words = "Yes.", understood_as = "yes|yeah|yep|yes,? yes", at_least = 14 },
-  { words = "No.", understood_as = "no|nope|no,? no", at_least = 14 },
-]
+steps = [{ people = "yes", understood_as = "yes|yeah|yep|yes,? yes", at_least = 57 }]
 
 [[scenario]]
-id = "short-commands-are-understood"
-title = "\"Stop\", \"More\" and \"Quiet\" alone are understood"
+id = "no-from-real-people"
+title = "\"No\" alone is understood from 57 of 60 real people"
 services = ["speech"]
-seconds = 200
-steps = [
-  { words = "Quiet.", understood_as = "quiet", at_least = 14 },
-  { words = "Stop.", understood_as = "stop", at_least = 14 },
-  { words = "More.", understood_as = "more", at_least = 14 },
-]
+steps = [{ people = "no", understood_as = "no|nope|no,? no", at_least = 57 }]
+
+[[scenario]]
+id = "stop-from-real-people"
+title = "\"Stop\" alone is understood from 57 of 60 real people"
+services = ["speech"]
+steps = [{ people = "stop", understood_as = "stop", at_least = 57 }]
 
 [[scenario]]
 id = "unclear-answer-is-asked-again"

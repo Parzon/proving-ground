@@ -32,12 +32,12 @@ End of speech to first sound, agent chosen at once: 0.8 s; to the answer 1.0 s, 
 End of speech to first sound, agent chosen by the model: 0.7 s; to the answer 2.7 s, slowest 6.8 s (6 requests)
 ```
 
-That is the run of 29 December, 15:04; the fault shown was repaired the same day. The first lines are for the owner, the rest for whoever repairs it: what was expected, what came, since when, after which commit, and the command that plays it again.
+That is the run of 29 December, 15:04. The first two lines were a mistake of the test: its computer voices say single words badly. Recordings of real people are understood (yes 60, no 59, stop 58 of 60, with the version before), and the scenarios use those now. The Tutor's fault was real and was repaired the same day. The first lines are for the owner, the rest for whoever repairs it: what was expected, what came, since when, after which commit, and the command that plays it again.
 
 - **Real programs, invented house.** For each scenario the committed versions of the projects start on free ports, with invented notes, ideas and queues. A fence in the kernel keeps them away from the owner's files and from the live services ([why](docs/decisions/0001-a-fence-not-only-settings.md)).
 - **Real sound.** Requests are spoken, mixed with noise and sent as a phone sends them; every spoken answer is transcribed again and compared.
 - **Broken on purpose.** Services are killed in the middle, the model's queue is full, connections are slow and drop, files are damaged, the clock goes over midnight. Afterwards nothing may be lost, doubled, or claimed as done when it is not.
-- **Scenarios are text.** 89 of them in [scenarios/](scenarios/README.md).
+- **Scenarios are text.** 90 of them in [scenarios/](scenarios/README.md).
 
 ## Run it
 
@@ -74,7 +74,8 @@ Python 3.12 and its standard library. See [docs/architecture.md](docs/architectu
 
 ## Limits
 
-- The voices are computer voices. They find what breaks between the programs, not how well one person is understood.
+- Sentences are spoken by computer voices. They find what breaks between the programs, not how well one person is understood. Only single words come from real people.
+- Those recordings are not in the repository: `tools/take_real_words.py` takes them from Speech Commands v0.02 (Google, CC BY 4.0).
 - The house has no systemd, so switching services in the cockpit is not played.
 - Answers of the language model differ from run to run. A scenario that fails is tried a second time and then called shaky; a rare fault can hide there.
 - Times depend on how busy the machine is. The report gives the load, and time limits are stretched by it.

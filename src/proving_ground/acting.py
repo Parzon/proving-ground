@@ -13,6 +13,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
@@ -20,7 +21,7 @@ from proving_ground.judging import judge_talk, judge_text
 from proving_ground.lab import Lab
 from proving_ground.phone import Phone, Reply, Talk, turn_of_news
 from proving_ground.scenario import Scenario, Step
-from proving_ground.sound import NOISES, VOICES, Sound
+from proving_ground.sound import VOICES, Sound, SoundError
 from proving_ground.world import count
 
 LONGEST_ANSWER = 60.0
@@ -346,20 +347,24 @@ class Stage:
         words = f" with {options['with']!r}" if options.get("with") else ""
         return [] if found == wanted else [f"expected {wanted} {what}{words}, there are {found}"]
 
-    def _words(self, text: str, options: dict[str, Any]) -> list[str]:
-        """Say `text` with every voice and every noise to the speech service, and count how often it is understood."""
+    def _people(self, word: str, options: dict[str, Any]) -> list[str]:
+        """Give the speech service recordings of real people who say this one word, and count how often it writes it.
+
+        Not our computer voices: alone, such a short word is said badly by them, and another recogniser hears the same
+        wrong words. That would judge the mouth and not the ears.
+        """
+        folder = self.sound.folder.with_name("people") / word
+        clips = sorted(folder.glob("*.wav"))
+        if not clips:
+            raise SoundError(f"no recordings in {folder}; tools/take_real_words.py puts them there")
         ears = Sound(f"http://127.0.0.1:{self.lab.links['speech'].port}", self.sound.folder)
-        found = {
-            f"{voice}, {noise}": ears.heard(self.sound.recording(text, voice, noise))
-            for voice in VOICES
-            for noise in NOISES
-        }
         pattern = re.compile(options["understood_as"], re.IGNORECASE)
-        wrong = {who: heard for who, heard in found.items() if not pattern.fullmatch(heard.strip(" .,!?"))}
-        right = len(found) - len(wrong)
-        if right >= options.get("at_least", len(found)):
+        heard = [ears.heard(clip.read_bytes()).strip(" .,!?") for clip in clips]
+        wrong = Counter(text for text in heard if not pattern.fullmatch(text))
+        right = len(clips) - wrong.total()
+        if right >= options.get("at_least", len(clips)):
             return []
-        return [f"{text!r} was understood in {right} of {len(found)} recordings; the others: {wrong}"]
+        return [f"{word!r} was understood from {right} of {len(clips)} people; the others: {dict(wrong)}"]
 
     # Trouble
 
