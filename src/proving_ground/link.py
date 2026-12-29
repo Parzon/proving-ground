@@ -1,0 +1,201 @@
+"""A piece of network between two programs that can be made slow, cut, busy or dead while they talk.
+
+One `Link` stands before each thing a test wants to disturb: the way from the phone to the server, the speech service,
+the language model. It copies bytes and understands only enough HTTP to tell a POST from a GET.
+"""
+
+import contextlib
+import random
+import re
+import socket
+import threading
+import time
+from collections import deque
+from dataclasses import dataclass, field
+
+STATES = ("ok", "down", "busy", "slow", "dropping")
+"""ok: only passes on. down: refuses, as a stopped service. busy: takes a POST and lets it wait, as a full queue.
+slow: 50 to 150 ms in each direction. dropping: slow, and some connections break before or after the request went over."""
+
+SLOW_SECONDS = (0.05, 0.15)
+DROP_SHARE = 0.25
+PIECE = 64 * 1024
+
+LOSE_REQUEST, LOSE_ANSWER = "lose-request", "lose-answer"
+
+
+@dataclass
+class Seen:
+    """What went over a link."""
+
+    posts: int = 0
+    most_posts_at_once: int = 0
+    lost: list[str] = field(default_factory=list)
+
+
+class Link:
+    """Listens on a free port of 127.0.0.1 and passes on to `target`. `most_posts` limits POSTs at the same time: the
+    language model is shared with the rest of the house, and a test may use one place of it."""
+
+    def __init__(self, target: int, seed: int = 1, most_posts: int = 1000) -> None:
+        self.target = target
+        self.seen = Seen()
+        self._state = "ok"
+        self._chance = random.Random(seed)  # noqa: S311  repeatable on purpose
+        self._next_losses: deque[str] = deque()
+        self._room = threading.BoundedSemaphore(most_posts)
+        self._lock = threading.Lock()
+        self._posts_now = 0
+        self._open: set[socket.socket] = set()
+        self._ended = threading.Event()
+        self._changed = threading.Condition()
+        self._door = socket.create_server(("127.0.0.1", 0), backlog=64)
+        self.port: int = self._door.getsockname()[1]
+        threading.Thread(target=self._take, daemon=True).start()
+
+    @property
+    def state(self) -> str:
+        """One of STATES."""
+        return self._state
+
+    def become(self, state: str) -> None:
+        """Change the state. `down` also cuts what is open, as a killed service does. Whoever waits because of `busy`
+        is let through when that ends."""
+        if state not in STATES:
+            raise ValueError(f"a link cannot be {state}")
+        with self._changed:
+            self._state = state
+            self._changed.notify_all()
+        if state == "down":
+            self.cut()
+
+    def lose_next(self, what: str) -> None:
+        """Break the next POST: LOSE_REQUEST before it reaches the target, LOSE_ANSWER after it was carried out."""
+        self._next_losses.append(what)
+
+    def cut(self) -> None:
+        """Break everything that is open now."""
+        with self._lock:
+            sockets = list(self._open)
+        for each in sockets:
+            _shut(each)
+
+    def close(self) -> None:
+        """End the link for good."""
+        self._ended.set()
+        self.become("down")
+        self._door.close()
+
+    def _take(self) -> None:
+        while not self._ended.is_set():
+            try:
+                client, _ = self._door.accept()
+            except OSError:
+                return
+            if self._state == "down":
+                _reset(client)
+                continue
+            threading.Thread(target=self._serve, args=(client,), daemon=True).start()
+
+    def _serve(self, client: socket.socket) -> None:
+        with self._lock:
+            self._open.add(client)
+        try:
+            first = self._as_the_target_expects(client.recv(PIECE))
+            if first.startswith(b"POST "):
+                with self._room:
+                    self._count(1)
+                    try:
+                        self._pass_on(client, first, is_post=True)
+                    finally:
+                        self._count(-1)
+            elif first:
+                self._pass_on(client, first, is_post=False)
+        except OSError:
+            pass
+        finally:
+            with self._lock:
+                self._open.discard(client)
+            _shut(client)
+            client.close()
+
+    def _as_the_target_expects(self, first: bytes) -> bytes:
+        """The services answer only to their own name, which has their own port in it."""
+        name = b"\\g<1>127.0.0.1:%d" % self.target
+        return re.sub(rb"(?i)(\r\nHost: )127\.0\.0\.1:%d" % self.port, name, first, count=1)
+
+    def _count(self, step: int) -> None:
+        with self._lock:
+            self._posts_now += step
+            self.seen.posts += step > 0
+            self.seen.most_posts_at_once = max(self.seen.most_posts_at_once, self._posts_now)
+
+    def _pass_on(self, client: socket.socket, first: bytes, is_post: bool) -> None:
+        if is_post:
+            with self._changed:
+                self._changed.wait_for(lambda: self._state != "busy")
+        loss = self._loss(is_post)
+        if loss == LOSE_REQUEST:
+            _reset(client)
+            return
+        with socket.create_connection(("127.0.0.1", self.target), timeout=5) as server:
+            server.settimeout(None)
+            with self._lock:
+                self._open.add(server)
+            try:
+                there = threading.Thread(target=self._copy, args=(client, server, first), daemon=True)
+                there.start()
+                if loss == LOSE_ANSWER:
+                    server.recv(1)  # the target has done what was asked and begins to answer
+                    _reset(client)
+                    return
+                self._copy(server, client, b"")
+            finally:
+                with self._lock:
+                    self._open.discard(server)
+                _shut(server)
+
+    def _loss(self, is_post: bool) -> str:
+        loss = ""
+        if is_post and self._next_losses:
+            loss = self._next_losses.popleft()
+        elif self._state == "dropping" and self._chance.random() < DROP_SHARE:
+            loss = self._chance.choice((LOSE_REQUEST, LOSE_ANSWER))
+        if loss:
+            self.seen.lost.append(loss)
+        return loss
+
+    def _copy(self, source: socket.socket, goal: socket.socket, first: bytes) -> None:
+        """Copy until the source ends. Each piece arrives late when the link is slow, none before an earlier one."""
+        piece = first
+        try:
+            while True:
+                if piece:
+                    if self._state in ("slow", "dropping"):
+                        time.sleep(self._chance.uniform(*SLOW_SECONDS))
+                    goal.sendall(piece)
+                piece = source.recv(PIECE)
+                if not piece:
+                    goal.shutdown(socket.SHUT_WR)
+                    return
+        except OSError:
+            _shut(source)
+            _shut(goal)
+
+
+def free_port() -> int:
+    """A port that nobody listens on now."""
+    with socket.create_server(("127.0.0.1", 0)) as door:
+        return int(door.getsockname()[1])
+
+
+def _shut(each: socket.socket) -> None:
+    with contextlib.suppress(OSError):
+        each.shutdown(socket.SHUT_RDWR)
+
+
+def _reset(each: socket.socket) -> None:
+    """Close at once with a reset, as a dead program does, instead of a polite end."""
+    with contextlib.suppress(OSError):
+        each.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, b"\x01\x00\x00\x00\x00\x00\x00\x00")
+        each.close()

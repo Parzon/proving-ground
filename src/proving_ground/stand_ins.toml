@@ -1,0 +1,58 @@
+# Added to the orchestrator's own agents.toml in a test. The programs are in stand_ins.py.
+[[agent]]
+id = "oven"
+name = "The oven"
+command = ["python3", "-m", "proving_ground.stand_ins", "oven"]
+good_for = "bake bread in the oven; takes a while"
+examples = ["bake a loaf of bread", "bake bread for tonight", "start baking", "put a bread in the oven", "make some rolls", "bake a cake", "we need fresh bread", "use the oven"]
+phrases = ["bake [a loaf of|some] bread [please]"]
+slow = true
+
+[[agent]]
+id = "fan"
+name = "The fan"
+command = ["python3", "-m", "proving_ground.stand_ins", "fan"]
+good_for = "switch on the ceiling fan"
+examples = ["switch on the ceiling fan", "turn on the fan", "start the fan", "the ceiling fan please", "fan on", "I want the fan", "it is hot, use the fan", "let the fan run"]
+phrases = ["(switch|turn) on the [ceiling] fan"]
+
+[[agent]]
+id = "gate"
+name = "The gate"
+command = ["python3", "-m", "proving_ground.stand_ins", "gate"]
+good_for = "unlock the garden gate"
+examples = ["unlock the garden gate", "open the garden gate", "unlock the gate", "let the gardener in", "the gate please", "open up the garden", "garden gate open", "gate unlock"]
+phrases = ["(unlock|open) the garden gate"]
+
+[[agent]]
+id = "printer"
+name = "The printer"
+command = ["python3", "-m", "proving_ground.stand_ins", "printer"]
+good_for = "print a page"
+examples = ["print the shopping list", "print this page", "make a printout", "print my ticket", "use the printer", "print the letter", "print two copies", "put it on paper"]
+phrases = ["print the *"]
+
+[[agent]]
+id = "lift"
+name = "The lift"
+command = ["python3", "-m", "proving_ground.stand_ins", "lift"]
+good_for = "call the lift"
+examples = ["call the lift", "send the lift up", "get the elevator", "lift to the third floor", "bring the lift", "lift please", "elevator down", "call the elevator"]
+phrases = ["call the lift"]
+timeout_seconds = 6
+
+[[agent]]
+id = "parrot"
+name = "The parrot"
+command = ["python3", "-m", "proving_ground.stand_ins", "parrot"]
+good_for = "ask the parrot"
+examples = ["ask the parrot", "what does the parrot say", "wake the parrot", "talk to the parrot", "parrot hello", "let the parrot speak", "parrot news", "ask polly"]
+phrases = ["ask the parrot"]
+
+[[agent]]
+id = "postcard"
+name = "The post"
+command = ["python3", "-m", "proving_ground.stand_ins", "postcard"]
+good_for = "read out the postcard"
+examples = ["read the postcard", "what is on the postcard", "read me the postcard", "who wrote the postcard", "postcard please", "is there a postcard", "read out the card", "what does the card say"]
+phrases = ["read [me|out] the postcard"]
