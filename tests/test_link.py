@@ -84,7 +84,8 @@ def test_a_lost_request_never_arrives_and_a_lost_answer_was_carried_out(link, ta
 
 def test_down_refuses_and_ok_works_again(link):
     link.become("down")
-    with pytest.raises(BROKEN):
+    link.become("down")
+    with pytest.raises(ConnectionRefusedError):
         ask(link, "GET")
     link.become("ok")
     assert ask(link, body=b"x") == b"took x"

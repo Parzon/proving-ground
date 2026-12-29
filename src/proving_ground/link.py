@@ -47,11 +47,10 @@ class Link:
         self._lock = threading.Lock()
         self._posts_now = 0
         self._open: set[socket.socket] = set()
-        self._ended = threading.Event()
         self._changed = threading.Condition()
-        self._door = socket.create_server(("127.0.0.1", 0), backlog=64)
-        self.port: int = self._door.getsockname()[1]
-        threading.Thread(target=self._take, daemon=True).start()
+        self.port = free_port()
+        self._door: socket.socket | None = None
+        self._open_door()
 
     @property
     def state(self) -> str:
@@ -67,7 +66,22 @@ class Link:
             self._state = state
             self._changed.notify_all()
         if state == "down":
+            self._shut_door()
             self.cut()
+        else:
+            self._open_door()
+
+    def _open_door(self) -> None:
+        if self._door is None:
+            self._door = socket.create_server(("127.0.0.1", self.port), backlog=64)
+            threading.Thread(target=self._take, args=(self._door,), daemon=True).start()
+
+    def _shut_door(self) -> None:
+        """Nobody listens any more, so the kernel refuses who comes: the same as with a stopped service."""
+        door, self._door = self._door, None
+        if door is not None:
+            _shut(door)
+            door.close()
 
     def lose_next(self, what: str) -> None:
         """Break the next POST: LOSE_REQUEST before it reaches the target, LOSE_ANSWER after it was carried out."""
@@ -82,19 +96,14 @@ class Link:
 
     def close(self) -> None:
         """End the link for good."""
-        self._ended.set()
         self.become("down")
-        self._door.close()
 
-    def _take(self) -> None:
-        while not self._ended.is_set():
+    def _take(self, door: socket.socket) -> None:
+        while True:
             try:
-                client, _ = self._door.accept()
+                client, _ = door.accept()
             except OSError:
                 return
-            if self._state == "down":
-                _reset(client)
-                continue
             threading.Thread(target=self._serve, args=(client,), daemon=True).start()
 
     def _serve(self, client: socket.socket) -> None:
