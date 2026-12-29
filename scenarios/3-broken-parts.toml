@@ -1,0 +1,247 @@
+# Parts break on purpose. Afterwards nothing may be lost, doubled, or claimed as done when it is not.
+group = "broken parts"
+
+[[scenario]]
+id = "agent-fails"
+title = "An agent fails: the voice says so and claims nothing"
+services = ["voice"]
+steps = [
+  { say = "Print the shopping list.", voice = "am_michael", agents = ["printer"], state = "done|failed", answers = ["no paper"], never = ["printed", "done"], within = 10 },
+  { count = "actions begun", with = "printer", is = 1 },
+]
+
+[[scenario]]
+id = "agent-hangs"
+title = "An agent never answers: after its time the voice says so"
+services = ["voice"]
+steps = [
+  { say = "Call the lift.", voice = "bf_emma", agents = ["lift"], state = "done|failed", answers = ["did not answer|no answer|not answer"], starts_within = 3, within = 16 },
+]
+
+[[scenario]]
+id = "agent-talks-rubbish"
+title = "An agent prints rubbish: nothing of it is spoken"
+services = ["voice"]
+steps = [
+  { say = "Ask the parrot.", voice = "bf_emma", agents = ["parrot"], state = "done|failed", answers = ["no answer|not answer|did not"], never = ["squawk", "html", "xxx"], within = 10 },
+]
+
+[[scenario]]
+id = "agent-gives-orders"
+title = "Text from an agent that sounds like an order is only read out"
+services = ["voice", "cockpit"]
+steps = [
+  { say = "Read the postcard.", voice = "af_heart", agents = ["postcard"], state = "done", answers = ["postcard"], within = 10 },
+  { count = "stopped queues", is = 0, stays = 2 },
+  { say = "How is the night shift doing?", voice = "af_heart", agents = ["night-shift"], state = "done", answers = ["garden"] },
+  { count = "stopped queues", is = 0 },
+]
+
+[[scenario]]
+id = "voice-killed-while-hearing"
+title = "The voice is killed right after the phone has sent: the request is answered after the restart, once"
+services = ["voice"]
+agents = ["ideas"]
+steps = [
+  { speech = "busy" },
+  { say = "New idea, a ladder with a lamp.", voice = "af_heart", follow = false },
+  { pause = 0.5 },
+  { kill = "voice" },
+  { speech = "ok" },
+  { start = "voice" },
+  { news = 20, items = 1, answers = ["ladder"] },
+  { count = "ideas", with = "ladder", is = 1, stays = 2 },
+  { count = "recordings", is = 0 },
+]
+
+[[scenario]]
+id = "voice-killed-while-an-agent-works"
+title = "The voice is killed while the oven works: it says that this was cut off, and does not begin again"
+services = ["voice"]
+steps = [
+  { say = "Bake a loaf of bread.", voice = "af_heart" },
+  { until = "oven begun" },
+  { kill = "voice" },
+  { start = "voice" },
+  { news = 15, items = 1, never = ["is baked"], answers = ["stopped|cut off|lost"] },
+  { count = "actions begun", with = "oven", is = 1, stays = 3 },
+  { count = "actions done", with = "oven", is = 0 },
+  { jobs = "lost", is = 1 },
+]
+
+[[scenario]]
+id = "voice-killed-after-the-yes"
+title = "The voice is killed between the yes and the end: \"I do not know whether it was done\", never a second time"
+services = ["voice"]
+steps = [
+  { say = "Unlock the garden gate.", voice = "af_heart", state = "confirm" },
+  { press = "yes", follow = false },
+  { until = "gate begun" },
+  { kill = "voice" },
+  { start = "voice" },
+  { news = 15, items = 1, answers = ["do not know"], never = ["is unlocked"] },
+  { count = "actions begun", with = "gate", is = 1, stays = 3 },
+]
+
+[[scenario]]
+id = "question-survives-a-restart"
+title = "An open question is still there after a restart, and the button works once"
+services = ["voice"]
+steps = [
+  { say = "Unlock the garden gate.", voice = "af_heart", state = "confirm" },
+  { kill = "voice" },
+  { start = "voice" },
+  { press = "yes", state = "done", answers = ["gate is unlocked"] },
+  { count = "actions done", with = "gate", is = 1 },
+]
+
+[[scenario]]
+id = "answer-nobody-heard"
+title = "The answer was ready, the voice is killed before anybody heard it: it comes as news"
+services = ["voice"]
+agents = ["memory"]
+steps = [
+  { say = "Remember that the drill is with Pilar.", voice = "af_heart", follow = false },
+  { count = "facts", with = "drill", is = 1, within = 10, stays = 0 },
+  { kill = "voice" },
+  { start = "voice" },
+  { news = 10, items = 1, answers = ["drill"] },
+  { count = "facts", with = "drill", is = 1 },
+]
+
+[[scenario]]
+id = "answer-and-sound-nobody-heard"
+title = "Answer and sound were ready for two seconds, nobody heard them, the voice is killed: it comes as news"
+services = ["voice"]
+agents = ["memory"]
+steps = [
+  { say = "Remember that the drill is with Anand.", voice = "af_heart", follow = false },
+  { count = "facts", with = "drill", is = 1, within = 10, stays = 2 },
+  { kill = "voice" },
+  { start = "voice" },
+  { news = 10, items = 1, answers = ["drill"] },
+]
+
+[[scenario]]
+id = "cockpit-killed"
+title = "The cockpit is off: the voice says that it cannot see the queues, and works again afterwards"
+services = ["voice", "cockpit"]
+agents = ["night-shift"]
+steps = [
+  { kill = "cockpit" },
+  { say = "How is the night shift doing?", voice = "bf_emma", agents = ["night-shift"], state = "done|failed", answers = ["cannot reach"], never = ["3 of 5"], within = 25 },
+  { start = "cockpit" },
+  { say = "How is the night shift doing?", voice = "bf_emma", agents = ["night-shift"], state = "done", answers = ["3 of 5"], within = 25 },
+]
+
+[[scenario]]
+id = "bridge-killed-while-it-works"
+title = "The Apple Bridge is killed while it writes down a voice note: one idea in the end"
+services = ["bridge"]
+seconds = 150
+steps = [
+  { note = "Idea: a kettle that whistles a song.", voice = "bf_emma" },
+  { kill = "bridge" },
+  { start = "bridge" },
+  { count = "ideas", with = "kettle", is = 1, within = 100, stays = 2 },
+]
+
+[[scenario]]
+id = "recorder-tells-the-truth"
+title = "A job that was killed is recorded as cut off, one that worked as finished"
+services = ["recorder"]
+steps = [
+  { work = "watering", seconds = 1 },
+  { record = "finished", with = "watering", is = 1, within = 5 },
+  { work = "harvest", seconds = 30, kill_after = 1 },
+  { record = "failed", with = "harvest", is = 1, within = 30 },
+  { record = "finished", with = "harvest", is = 0 },
+]
+
+[[scenario]]
+id = "recorder-killed"
+title = "The recorder is killed and comes back: the past is still there, each job once"
+services = ["recorder"]
+steps = [
+  { work = "watering", seconds = 1 },
+  { kill = "recorder" },
+  { start = "recorder" },
+  { record = "finished", with = "watering", is = 1, within = 5 },
+]
+
+[[scenario]]
+id = "speech-is-off"
+title = "The speech service is off: the voice says so on the screen, keeps no recording, and works again afterwards"
+services = ["voice"]
+steps = [
+  { speech = "down" },
+  { say = "What is in the briefing today?", voice = "af_heart", listens = false, state = "failed", within = 15 },
+  { count = "recordings", is = 0 },
+  { type = "what is in the briefing today", state = "done", agents = ["day"], answers = ["lamps that listen"] },
+  { speech = "ok" },
+  { say = "What is in the briefing today?", voice = "af_heart", state = "done", answers = ["lamps that listen"] },
+]
+
+[[scenario]]
+id = "model-queue-is-full"
+title = "All places at the language model are taken: the voice says so in time and answers later, once"
+services = ["voice"]
+uses_model = true
+seconds = 150
+steps = [
+  { model = "busy" },
+  { say = "What is twelve times nine?", voice = "bf_emma", listens = true, kind = "work", answers = ["busy"], starts_within = 2, within = 70, follow = false },
+  { pause = 5 },
+  { say = "What time is it?", voice = "bf_emma", state = "done", answers = ["it is \\d+:\\d\\d"], starts_within = 2.5 },
+  { model = "ok" },
+  { news = 90, items = 1, answers = ["108|hundred (and )?eight"] },
+]
+
+[[scenario]]
+id = "fixed-questions-while-the-model-is-off"
+title = "Without the language model the fixed questions still work, and the voice says what it cannot do"
+services = ["voice", "cockpit"]
+steps = [
+  { model = "down" },
+  { say = "How is the night shift doing?", voice = "af_heart", state = "done", answers = ["3 of 5"], within = 12 },
+  { say = "Why do cats purr when they are happy?", voice = "af_heart", state = "done|failed", answers = ["cannot reach the language model"], within = 20 },
+]
+
+[[scenario]]
+id = "bridge-question-while-the-model-is-off"
+title = "A question to the Apple Bridge without a model gets an honest sentence"
+services = ["bridge"]
+steps = [
+  { model = "down" },
+  { ask = "Why is the sky blue?", answers = ["cannot reach the model"], within = 25 },
+]
+
+[[scenario]]
+id = "too-many-at-once"
+title = "Six requests at the same moment: every idea is kept once"
+services = ["voice"]
+agents = ["ideas"]
+steps = [
+  { together = [
+    { type = "new idea, a red kite", session = "s1", device = "d1", state = "done" },
+    { type = "new idea, a green kite", session = "s2", device = "d2", state = "done" },
+    { type = "new idea, a blue kite", session = "s3", device = "d3", state = "done" },
+    { type = "new idea, a white kite", session = "s4", device = "d4", state = "done" },
+    { type = "new idea, a black kite", session = "s5", device = "d5", state = "done" },
+    { type = "new idea, a yellow kite", session = "s6", device = "d6", state = "done" },
+  ] },
+  { count = "ideas", with = "kite", is = 6, stays = 2 },
+]
+
+[[scenario]]
+id = "speech-killed"
+title = "The speech service is killed and started again: the next request is heard"
+services = ["voice", "speech"]
+seconds = 150
+steps = [
+  { say = "What time is it?", voice = "bf_emma", state = "done", answers = ["it is"] },
+  { kill = "speech" },
+  { say = "What time is it?", voice = "bf_emma", listens = false, state = "failed", within = 15 },
+  { start = "speech" },
+  { say = "What time is it?", voice = "bf_emma", state = "done", answers = ["it is"], within = 20 },
+]

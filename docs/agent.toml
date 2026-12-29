@@ -1,0 +1,19 @@
+# Suggested entry for the orchestrator's agents.toml. It only reads old results and starts nothing.
+[[agent]]
+id = "proving-ground"
+name = "Proving ground"
+command = ["~/projects/proving-ground/proving-ground", "agent"]
+good_for = "whether all the projects work together: the result of the last big test, what is broken and since when. Not whether the server itself is up"
+examples = [
+  "does everything still work together",
+  "what did the last test say",
+  "which tests fail",
+  "is anything broken between the projects",
+  "did the proving ground find something",
+  "since when is that test failing",
+  "do all the scenarios work",
+  "what broke since yesterday",
+]
+phrases = ["(what did|how was) the last [big] test [say]", "[does] everything [still] (work|works) together", "which tests (fail|are broken)"]
+slow = false
+enabled = true

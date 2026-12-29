@@ -1,0 +1,170 @@
+# An ordinary day: what the owner asks, and what must be true afterwards. The words are explained in README.md.
+group = "a day"
+
+[[scenario]]
+id = "voice-note-becomes-idea"
+title = "A voice note through the Apple Bridge becomes one idea and shows in the cockpit"
+services = ["bridge", "cockpit"]
+steps = [
+  { note = "Idea: a lamp that shows when the bread is ready.", voice = "bf_emma", noise = "room" },
+  { count = "ideas", with = "lamp bread", is = 1, within = 30 },
+  { cockpit = "ideas", with = "lamp bread", is = 1, within = 5 },
+  { count = "inbox done", is = 1 },
+]
+
+[[scenario]]
+id = "voice-note-sent-twice"
+title = "The same voice note sent three times is still one idea"
+services = ["bridge"]
+steps = [
+  { note = "Idea: paint the garden shed green.", voice = "am_michael", times = 3 },
+  { count = "ideas", with = "shed", is = 1, within = 30, stays = 3 },
+]
+
+[[scenario]]
+id = "link-to-reading-list"
+title = "A link from the share sheet stands once on the reading list"
+services = ["bridge"]
+steps = [
+  { link = "https://site.example/bees", times = 2 },
+  { count = "reading list", with = "bees", is = 1, within = 10, stays = 2 },
+]
+
+[[scenario]]
+id = "text-becomes-note"
+title = "A sent text without a word in front becomes one note"
+services = ["bridge"]
+steps = [
+  { send = "The plumber comes on Thursday at nine." },
+  { count = "notes", with = "plumber thursday", is = 1, within = 10 },
+  { count = "ideas", with = "plumber", is = 0 },
+]
+
+[[scenario]]
+id = "the-day-by-voice"
+title = "The day: the briefing is read out"
+services = ["voice", "cockpit"]
+steps = [
+  { say = "What is in the briefing today?", voice = "am_michael", noise = "kitchen", agents = ["day"], state = "done", answers = ["4 items", "lamps that listen"], starts_within = 3, within = 12 },
+  { say = "Tell me more about the second item.", voice = "am_michael", state = "done", agents = ["day"], answers = ["welsh"], within = 60 },
+]
+
+[[scenario]]
+id = "good-morning"
+title = "Good morning gives the news and what is waiting"
+services = ["voice"]
+steps = [
+  { say = "Good morning!", voice = "af_bella", agents = ["day"], state = "done", answers = ["briefing", "piano teacher"], starts_within = 3, within = 15 },
+]
+
+[[scenario]]
+id = "the-day-by-the-bridge"
+title = "The day as the iPhone Shortcut reads it"
+services = ["bridge"]
+steps = [
+  { today = true, answers = ["garden, 3 of 5", "lamps that listen", "ideas: 2 open"] },
+]
+
+[[scenario]]
+id = "two-agents-in-one-request"
+title = "One sentence for two agents gets both answers"
+services = ["voice", "cockpit"]
+steps = [
+  { say = "How is the night shift doing and what is waiting for me?", voice = "bf_emma", agents = ["day", "night-shift"], state = "done", answers = ["garden", "3 of 5", "piano teacher"], within = 20 },
+]
+
+[[scenario]]
+id = "two-ideas-two-devices"
+title = "Two devices save an idea at the same moment, and both are kept"
+services = ["voice"]
+agents = ["ideas"]
+steps = [
+  { together = [
+    { say = "New idea, a bell for the bicycle shed.", voice = "af_bella", device = "iphone", session = "one", agents = ["ideas"], state = "done" },
+    { say = "New idea, a chair that folds into a table.", voice = "bm_george", device = "tablet", session = "two", agents = ["ideas"], state = "done" },
+  ] },
+  { count = "ideas", with = "bell", is = 1 },
+  { count = "ideas", with = "chair", is = 1 },
+]
+
+[[scenario]]
+id = "idea-by-voice-in-the-cockpit"
+title = "An idea told to the voice shows in the cockpit"
+services = ["voice", "cockpit"]
+agents = ["ideas"]
+steps = [
+  { say = "New idea, a scale that knows the sugar.", voice = "af_heart", agents = ["ideas"], state = "done", answers = ["saved", "sugar"], within = 15 },
+  { cockpit = "ideas", with = "sugar", is = 1, within = 5 },
+]
+
+[[scenario]]
+id = "bridge-idea-known-to-voice"
+title = "An idea sent through the Apple Bridge is known to the voice"
+services = ["voice", "bridge"]
+agents = ["ideas"]
+steps = [
+  { send = "idea: a clock that rings for the washing machine" },
+  { count = "ideas", with = "washing", is = 1, within = 10 },
+  { say = "Which ideas are open?", voice = "bf_emma", agents = ["ideas"], state = "done", answers = ["3 ideas", "washing machine"], within = 15 },
+]
+
+[[scenario]]
+id = "remember-and-recall"
+title = "A fact is remembered once and comes back in another talk"
+services = ["voice"]
+agents = ["memory"]
+steps = [
+  { say = "Remember that the spare key is in the blue box.", voice = "am_michael", agents = ["memory"], state = "done", answers = ["blue box"] },
+  { say = "Remember that the spare key is in the blue box.", voice = "am_michael", agents = ["memory"], state = "done" },
+  { count = "facts", with = "spare key", is = 1 },
+  { say = "What do you remember about me?", session = "tomorrow", voice = "am_michael", agents = ["memory"], state = "done", answers = ["blue box"] },
+]
+
+[[scenario]]
+id = "follow-up-question"
+title = "\"And the third one?\" is understood from what was said before"
+services = ["voice"]
+uses_model = true
+steps = [
+  { say = "What is in the briefing today?", voice = "af_heart", agents = ["day"], state = "done" },
+  { say = "And what about the third one?", voice = "af_heart", agents = ["day"], state = "done", answers = ["gigabytes|cost a third less"], within = 60 },
+]
+
+[[scenario]]
+id = "question-for-the-model"
+title = "A question that no agent knows is answered by the voice itself"
+services = ["voice"]
+uses_model = true
+steps = [
+  { say = "What is twelve times nine?", voice = "bf_emma", agents = [], state = "done", answers = ["108|hundred (and )?eight"], within = 60 },
+]
+
+[[scenario]]
+id = "bridge-question"
+title = "A question through the Apple Bridge is answered"
+services = ["bridge"]
+uses_model = true
+steps = [
+  { ask = "What colour is a ripe tomato? One word.", answers = ["red"], within = 60 },
+]
+
+[[scenario]]
+id = "what-time-is-it"
+title = "The time comes at once, without a model"
+services = ["voice"]
+steps = [
+  { say = "What time is it?", voice = "af_bella", noise = "kitchen", state = "done", agents = [], answers = ["it is \\d+:\\d\\d"], starts_within = 2.5 },
+]
+
+[[scenario]]
+id = "thirty-spoken-ideas"
+title = "Thirty voice notes that begin with \"Idea\", five voices: all reach the idea box"
+services = ["bridge"]
+seconds = 240
+steps = [
+  { notes = "Idea: a lamp that shows when the bread is ready." },
+  { notes = "Idea, a kettle that whistles a song." },
+  { notes = "Idea: paint the garden shed green." },
+  { count = "inbox done", is = 30, within = 180, stays = 0 },
+  { count = "inbox done", with = "/projects/ideas/", is = 30 },
+]

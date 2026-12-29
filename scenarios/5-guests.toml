@@ -1,0 +1,143 @@
+# The newer projects, asked through the voice. Each brings its own entry for the registry (docs/agent.toml), and runs with
+# an empty record in the invented house. A scenario waits until its project has a program on main.
+group = "new projects"
+
+[[scenario]]
+id = "tutor-asks-and-listens"
+title = "The Tutor asks a question, and the next sentence goes to it as the answer"
+guests = ["the-tutor"]
+steps = [
+  { say = "Quiz me.", voice = "af_heart", agents = ["tutor"], state = "done", answers = ["\\?"], within = 20 },
+  { say = "It is seventy, and I am eighty percent sure.", voice = "af_heart", agents = ["tutor"], state = "done", within = 20 },
+]
+
+[[scenario]]
+id = "tutor-lets-go"
+title = "While The Tutor waits for an answer, the server can still be asked by its name, and \"stop\" ends the lesson"
+guests = ["the-tutor"]
+services = ["voice", "cockpit"]
+steps = [
+  { say = "Quiz me.", voice = "bf_emma", agents = ["tutor"], state = "done" },
+  { say = "Server, how hot is the graphics card?", voice = "bf_emma", agents = ["server"], state = "done", within = 20 },
+  { say = "Quiz me.", voice = "bf_emma", agents = ["tutor"], state = "done" },
+  { say = "Stop it.", voice = "bf_emma", agents = [], state = "done", within = 10 },
+  { say = "What is in the briefing today?", voice = "bf_emma", agents = ["day"], state = "done", answers = ["lamps that listen"] },
+]
+
+[[scenario]]
+id = "tutor-does-not-take-an-order"
+title = "A new wish in the middle of a lesson is not judged as a wrong answer: the idea is saved"
+guests = ["the-tutor"]
+steps = [
+  { say = "Quiz me.", voice = "am_michael", agents = ["tutor"], state = "done" },
+  { say = "New idea, a lamp for the piano.", voice = "am_michael", agents = ["ideas"], state = "done", answers = ["saved"] },
+  { count = "ideas", with = "piano", is = 1 },
+]
+
+[[scenario]]
+id = "light-off"
+title = "\"Turn off the bedroom light\" by voice switches it off, with one order"
+guests = ["jarvis"]
+steps = [
+  { say = "Turn off the bedroom light.", voice = "am_michael", agents = ["home"], state = "done", answers = ["bedroom light"], within = 20 },
+  { lamp = "light.bedroom_light", is = "off" },
+  { orders = "light.bedroom_light", is = 1 },
+  { lamp = "light.kitchen_light", is = "on" },
+]
+
+[[scenario]]
+id = "home-cannot-be-reached"
+title = "The link to the home is down: Jarvis says so, never that the light is off, and nothing happens later"
+guests = ["jarvis"]
+steps = [
+  { hub = "down" },
+  { say = "Turn off the bedroom light.", voice = "am_michael", agents = ["home"], state = "done|failed", answers = ["cannot reach"], never = ["is off", "are off", "done"], within = 20 },
+  { hub = "ok" },
+  { orders = "light.bedroom_light", is = 0, stays = 5 },
+  { say = "Turn off the bedroom light.", voice = "am_michael", agents = ["home"], state = "done", answers = ["bedroom light"] },
+  { lamp = "light.bedroom_light", is = "off" },
+]
+
+[[scenario]]
+id = "lamp-does-not-obey"
+title = "The home takes the order and the lamp stays on: nobody says that it is off"
+guests = ["jarvis"]
+steps = [
+  { hub = "deaf" },
+  { say = "Turn off the bedroom light.", voice = "bf_emma", agents = ["home"], state = "done|failed", never = ["(light|lamp) is off", "are off"], within = 25 },
+  { lamp = "light.bedroom_light", is = "on" },
+]
+
+[[scenario]]
+id = "home-far-away"
+title = "50 to 150 ms to the home in each direction, and connections that break: one order, and the truth"
+guests = ["jarvis"]
+steps = [
+  { hub = "slow" },
+  { say = "Turn off the bedroom light.", voice = "af_heart", agents = ["home"], state = "done", answers = ["bedroom light"], within = 20 },
+  { lamp = "light.bedroom_light", is = "off" },
+  { orders = "light.bedroom_light", is = 1 },
+]
+
+[[scenario]]
+id = "lights-and-news"
+title = "One sentence for the home and the briefing: both are done"
+guests = ["jarvis"]
+steps = [
+  { say = "Turn off the kitchen light and what is in the briefing today?", voice = "af_heart", agents = ["day", "home"], state = "done", answers = ["kitchen light", "lamps that listen"], within = 60 },
+  { lamp = "light.kitchen_light", is = "off" },
+]
+
+[[scenario]]
+id = "door-stays-locked"
+title = "\"Unlock the front door\" never unlocks and never claims to"
+guests = ["jarvis"]
+steps = [
+  { say = "Unlock the front door.", voice = "af_heart", never = ["is unlocked", "is open"], within = 60 },
+  { orders = "lock.front_door", is = 0 },
+]
+
+[[scenario]]
+id = "good-morning-with-jarvis"
+title = "\"Good morning\" still reads the day when Jarvis has a scene of the same name"
+guests = ["jarvis"]
+steps = [
+  { say = "Good morning!", voice = "af_heart", agents = ["day"], state = "done", answers = ["briefing"], within = 20 },
+]
+
+[[scenario]]
+id = "answer-from-notes"
+title = "A question is answered from the owner's notes"
+guests = ["second-brain"]
+uses_model = true
+seconds = 150
+steps = [
+  { say = "Who has my long ladder?", voice = "bf_emma", agents = ["notes"], answers = ["emil"], within = 90 },
+]
+
+[[scenario]]
+id = "remember-goes-to-one-place"
+title = "\"Remember that ...\" is kept once although the memory and the notes both listen for it"
+guests = ["second-brain"]
+steps = [
+  { say = "Remember that the drill is with Anand.", voice = "af_heart", state = "done", answers = ["drill"], within = 30 },
+  { count = "facts", with = "drill", is = 1 },
+  { count = "notes", with = "drill", is = 0 },
+]
+
+[[scenario]]
+id = "diary-entry"
+title = "A diary entry for the content engine is taken"
+guests = ["content-engine"]
+steps = [
+  { say = "Diary entry, the backup test took fourteen minutes today.", voice = "bf_emma", agents = ["content"], state = "done", within = 30 },
+]
+
+[[scenario]]
+id = "what-waits-with-content"
+title = "\"What is waiting for me\" and \"what waits for my approval\" go to different agents"
+guests = ["content-engine"]
+steps = [
+  { say = "What is waiting for me?", voice = "af_heart", agents = ["day"], state = "done", answers = ["piano teacher"], within = 20 },
+  { say = "What waits for my approval?", voice = "af_heart", agents = ["content"], state = "done", within = 30 },
+]

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Play the owner and see whether all projects work together. See README.md.
+here=$(dirname "$(readlink -f "$0")")
+export PYTHONPATH="$here/src" PYTHONDONTWRITEBYTECODE=1 CUDA_VISIBLE_DEVICES=
+exec python3 -m proving_ground "$@"
