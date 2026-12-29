@@ -40,6 +40,7 @@ VERBS: dict[str, set[str]] = {
     "press": _ANSWER | _DEVICE | {"times", "status"},
     "news": {"items", "answers", "never", "within", "device", "together_with", "abandon"},
     "look": _ANSWER | _DEVICE,
+    "door": {"answers", "never", "within", "status", "origin"},
     # to the Apple Bridge
     "note": {"voice", "noise", "status", "times"},
     "notes": set(),
@@ -52,6 +53,8 @@ VERBS: dict[str, set[str]] = {
     "cockpit": _COUNT,
     "jobs": _COUNT,
     "record": _COUNT,
+    "lamp": {"is", "within", "stays"},
+    "orders": {"is", "within", "stays"},
     "words": {"understood_as", "at_least"},
     # trouble
     "kill": set(),
@@ -59,6 +62,7 @@ VERBS: dict[str, set[str]] = {
     "model": set(),
     "speech": set(),
     "phone": set(),
+    "hub": set(),
     "lose": set(),
     "damage": set(),
     "work": {"seconds", "kill_after"},
@@ -74,6 +78,7 @@ VALUES: dict[str, tuple[str, ...]] = {
     "model": STATES,
     "speech": STATES,
     "phone": STATES,
+    "hub": (*STATES, "deaf"),
     "lose": (LOSE_REQUEST, LOSE_ANSWER),
     "press": ("yes", "no", "stop"),
     "damage": ("facts", "newest turn", "newest record", "recorder", "journal"),

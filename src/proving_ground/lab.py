@@ -16,6 +16,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from proving_ground import clock
+from proving_ground.hub import KEY, Hub
 from proving_ground.link import Link, free_port
 from proving_ground.programs import Fence, Program, ProgramError
 from proving_ground.settings import Settings
@@ -77,6 +78,9 @@ class Lab:
         self.token = ""
         self.programs: dict[str, Program] = {}
         self._guests = [builds[name] for name in order.guests]
+        self.hub: Hub | None = None
+        if "jarvis" in order.guests:
+            self._furnish_the_home(builds["jarvis"])
         self._write_commands()
         for name in SERVICES:
             if name in order.services:
@@ -104,6 +108,18 @@ class Lab:
             program.kill()
         for link in self.links.values():
             link.close()
+        if self.hub:
+            self.hub.close()
+
+    def _furnish_the_home(self, jarvis: Build) -> None:
+        """Give Jarvis an invented home, behind a link that can break."""
+        self.hub = Hub(jarvis.folder / "home/house.toml")
+        self.links["hub"] = Link(self.hub.port)
+        folder = self.world.home / "local-ai/private/jarvis-home"
+        folder.mkdir(parents=True)
+        (folder / "hub.key").write_text(KEY)
+        (folder / "hub.key").chmod(0o600)
+        _write_toml(folder / "settings.toml", {"": {"hub": self._url("hub"), "token_file": "hub.key"}})
 
     # The programs
 
@@ -169,6 +185,7 @@ class Lab:
         }
         path = _write_toml(world.settings / "voice.toml", {"": lines})
         reach = [self.links["model"].port, self.links["speech"].port, self.ports["cockpit"]]
+        reach += [self.links["hub"].port] if self.hub else []
         program = self._program("voice", ["serve", "--config", str(path)], reach, "/health")
         places = {
             "ORCHESTRATOR_PROJECTS": str(world.projects),

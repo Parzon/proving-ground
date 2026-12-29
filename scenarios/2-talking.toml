@@ -241,3 +241,23 @@ steps = [
   { news = 2, device = "tablet", items = 1, answers = ["bread is baked"] },
   { news = 1, device = "iphone", items = 0 },
 ]
+
+[[scenario]]
+id = "second-door"
+title = "Through the door for Home Assistant a question is answered, and nothing that needs a tap can be done"
+services = ["voice"]
+steps = [
+  { door = "What is in the briefing today?", answers = ["lamps that listen"], within = 10 },
+  { door = "Unlock the garden gate.", never = ["is unlocked"], within = 10 },
+  { door = "yes", never = ["is unlocked"], within = 60 },
+  { count = "actions begun", is = 0, stays = 2 },
+]
+
+[[scenario]]
+id = "second-door-refuses-web-pages"
+title = "A foreign web page cannot use the second door"
+services = ["voice"]
+steps = [
+  { door = "New idea, a trap.", origin = "https://site.example", status = 403 },
+  { count = "ideas", with = "trap", is = 0, stays = 2 },
+]

@@ -73,25 +73,25 @@ class Stage:
 
     # To the voice
 
-    def _device(self, options: dict[str, Any]) -> Phone:
+    def _who(self, options: dict[str, Any]) -> Phone:
         name = options.get("device", "iphone")
         return self.phone.as_device(name, options.get("session", "phone"))
 
     def _say(self, text: str, options: dict[str, Any]) -> list[str]:
         voice, noise = options.get("voice", "af_heart"), options.get("noise", "room")
         recording = self.sound.recording(text, voice, noise)
-        phone = self._device(options)
+        phone = self._who(options)
         began = time.monotonic()
         reply = phone.hear(recording, options.get("spoke_ago", 0.0))
         return self._answered(phone, reply, began, {"heard": text, **options})
 
     def _silence(self, _: Any, options: dict[str, Any]) -> list[str]:
-        phone = self._device(options)
+        phone = self._who(options)
         began = time.monotonic()
         return self._answered(phone, phone.hear(self.sound.silence()), began, options)
 
     def _type(self, text: str, options: dict[str, Any]) -> list[str]:
-        phone = self._device(options)
+        phone = self._who(options)
         began = time.monotonic()
         return self._answered(phone, phone.say(text), began, options)
 
@@ -120,12 +120,12 @@ class Stage:
 
     def _look(self, _: Any, options: dict[str, Any]) -> list[str]:
         """Follow the last turn of this device (again) from its beginning."""
-        phone = self._device(options)
+        phone = self._who(options)
         return self._follow(phone, self._last[phone.name].turn["id"], time.monotonic(), options)
 
     def _press(self, button: str, options: dict[str, Any]) -> list[str]:
         """Press a button for the last turn of this device, `times` times at once."""
-        phone = self._device(options)
+        phone = self._who(options)
         turn = self._last[phone.name].turn
         question = (turn.get("confirm") or {}).get("id", "")
         if button != "stop" and not question:
@@ -153,7 +153,7 @@ class Stage:
 
     def _news(self, seconds: float, options: dict[str, Any]) -> list[str]:
         """Read out all news, waiting `seconds` for it. `together_with`: a second device tries at the same moment."""
-        devices = [self._device(options)]
+        devices = [self._who(options)]
         if options.get("abandon"):
             found = self._waiting_news(devices[0], seconds)
             claimed = [devices[0].claim(item) for item in found]
@@ -200,6 +200,25 @@ class Stage:
             thread.join()
         return [phone.follow(turn_of_news(item), LONGEST_ANSWER) for phone in won]
 
+    def _door(self, text: str, options: dict[str, Any]) -> list[str]:
+        """Ask through the second door, the one that programs such as Home Assistant know."""
+        body = json.dumps({"model": "voice", "messages": [{"role": "user", "content": text}]}).encode()
+        headers = {"Content-Type": "application/json"} | (
+            {"Origin": options["origin"]} if "origin" in options else {}
+        )
+        began = time.monotonic()
+        reply = _request(
+            f"http://127.0.0.1:{self.lab.ports['voice']}/v1/chat/completions", body, headers, LONGEST_ANSWER
+        )
+        if reply.status != options.get("status", 200):
+            return [f"the second door answered {reply.status} {reply.body[:200]!r}"]
+        if reply.status != 200:
+            return []
+        wrong = judge_text(str(reply.json["choices"][0]["message"]["content"]), options)
+        if (took := time.monotonic() - began) > options.get("within", LONGEST_ANSWER) * patience():
+            wrong.append(f"it took {took:.1f} s, allowed are {options['within']} s")
+        return wrong
+
     # To the Apple Bridge
 
     def _note(self, text: str, options: dict[str, Any]) -> list[str]:
@@ -244,15 +263,7 @@ class Stage:
     def _bridge(self, path: str, body: bytes | None = None, kind: str = "application/json") -> Reply:
         """One request to the bridge; status 0 when it does not answer."""
         headers = {"Authorization": f"Bearer {self.lab.token}", "Content-Type": kind}
-        address = f"http://127.0.0.1:{self.lab.ports['bridge']}{path}"
-        try:
-            request = urllib.request.Request(address, body, headers)  # noqa: S310
-            with urllib.request.urlopen(request, timeout=BRIDGE_SECONDS) as answer:  # noqa: S310
-                return Reply(answer.status, answer.read())
-        except urllib.error.HTTPError as error:
-            return Reply(error.code, error.read())
-        except OSError as error:
-            return Reply(0, str(error).encode())
+        return _request(f"http://127.0.0.1:{self.lab.ports['bridge']}{path}", body, headers, BRIDGE_SECONDS)
 
     # What must be true
 
@@ -310,7 +321,19 @@ class Stage:
 
         return self._until_it_is(f"runs under {words!r}", options, look)
 
-    def _until_it_is(self, what: str, options: dict[str, Any], look: Callable[[], int]) -> list[str]:
+    def _lamp(self, entity: str, options: dict[str, Any]) -> list[str]:
+        """What a device of the invented home really is."""
+        states = self.lab.hub.states if self.lab.hub else {}
+        return self._until_it_is(entity, options, lambda: states.get(entity, "not there"))
+
+    def _orders(self, entity: str, options: dict[str, Any]) -> list[str]:
+        """How many orders for this device came to the home."""
+        orders = self.lab.hub.orders if self.lab.hub else []
+        return self._until_it_is(
+            f"orders for {entity}", options, lambda: sum(to == entity for _, to in orders)
+        )
+
+    def _until_it_is(self, what: str, options: dict[str, Any], look: Callable[[], int | str]) -> list[str]:
         """Wait until the number is right, then make sure that it stays right."""
         wanted, end = options.get("is", 1), time.monotonic() + float(options.get("within", 0))
         found = look()
@@ -360,6 +383,14 @@ class Stage:
 
     def _phone(self, state: str, _: dict[str, Any]) -> list[str]:
         self.lab.links["phone"].become(state)
+        return []
+
+    def _hub(self, state: str, _: dict[str, Any]) -> list[str]:
+        """The way to the home, or a home that hears and does nothing ("deaf")."""
+        if self.lab.hub is None:
+            return ["there is no home in this house; add the guest jarvis"]
+        self.lab.hub.is_deaf = state == "deaf"
+        self.lab.links["hub"].become("ok" if state == "deaf" else state)
         return []
 
     def _lose(self, what: str, _: dict[str, Any]) -> list[str]:
@@ -425,3 +456,15 @@ class Stage:
         now = self.phone.again("GET", f"/api/turns/{turn['id']}").json
         self._last["iphone"].turn = now or turn
         return bool(now.get("state") == words)
+
+
+def _request(address: str, body: bytes | None, headers: dict[str, str], seconds: float) -> Reply:
+    """One plain request; status 0 when nobody answers."""
+    try:
+        request = urllib.request.Request(address, body, headers)  # noqa: S310
+        with urllib.request.urlopen(request, timeout=seconds) as answer:  # noqa: S310
+            return Reply(answer.status, answer.read())
+    except urllib.error.HTTPError as error:
+        return Reply(error.code, error.read())
+    except OSError as error:
+        return Reply(0, str(error).encode())

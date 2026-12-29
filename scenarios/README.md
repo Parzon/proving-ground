@@ -25,6 +25,7 @@ Optional for a scenario: `guests = ["the-tutor"]` (projects without a service th
 | `silence` | A recording in which nobody speaks |
 | `press` | The button `yes`, `no` or `stop` for the last turn; `times = 3` presses at once |
 | `news` | Reads out what is new, waiting so many seconds; `items` says how many there must be; `together_with = "watch"`: a second device wants to read the same; `abandon = true`: takes it and then goes dark |
+| `door` | Asks through `/v1/chat/completions`, as Home Assistant would; `origin`: as a web page of that address |
 | `look` | Follows the last turn once more |
 
 `device` and `session` say who speaks where; `listens = false`: the phone is put away and plays nothing; `follow = false`: go on without waiting for the answer; `spoke_ago = 8.0`: the speech began 8 seconds before it was sent.
@@ -43,6 +44,7 @@ What may be expected: `state` and `kind` (several with `|`), `agents` (exactly t
 | `cockpit` | Entries of a section of the cockpit's state |
 | `jobs` | The voice's background jobs in this state |
 | `record` | Lines of `recorder last` under this heading |
+| `lamp`, `orders` | What a device of the invented home is ("on", "off"); how many orders for it came |
 | `words` | Says one word with every voice in every noise and counts how often it is understood |
 
 `with` holds words that must all be there, `is` the exact number (1 when left out), `within` how many seconds it may take to get there, `stays` how long it must stay so (1). "Exactly one" is the point: it finds what is lost and what is doubled.
@@ -53,6 +55,7 @@ What may be expected: `state` and `kind` (several with `|`), `agents` (exactly t
 |---|---|
 | `kill`, `start` | A service, without any warning, and up again |
 | `model`, `speech`, `phone` | The way to the language model, to the speech service, from the phone: `down`, `busy` (takes a request and lets it wait), `slow` (50 to 150 ms each way), `dropping` (slow, and a quarter of the connections break), `ok` |
+| `hub` | The way to the invented home: the same states, or `deaf`: it takes an order and nothing changes |
 | `lose` | The next request from the phone: `lose-request` before it arrives, `lose-answer` after it was carried out |
 | `damage` | 64 bytes in the middle of a file: facts, newest turn, newest record, recorder, journal |
 | `work` | A job under `recorder run`, with `kill_after` killed in the middle |

@@ -53,7 +53,7 @@ flowchart TB
   runner --> acting & lab & results
   agent --> report --> results
   acting --> phone & world & judging & sound & lab
-  lab --> clock & programs & link & world & snapshot & settings
+  lab --> clock & hub & programs & link & world & snapshot & settings
   programs -.starts through.-> fence
   lab -.starts.-> stand_ins
   night --> live & sound
@@ -67,9 +67,10 @@ flowchart TB
 | `programs` | Start, kill, restart a program behind the fence | `fence` | processes |
 | `link` | A piece of network that can be slow, busy, dead or lossy | | sockets |
 | `world` | The invented house, and counting what is in it | | files |
+| `hub` | An invented home for Jarvis, with lamps that can be deaf | | sockets |
 | `stand_ins` | Agents that are slow, ask first, or break | | a program |
 | `clock` | Another time of day for the programs of one house (`clock.c`, loaded before the C library) | | gcc |
-| `lab` | One house: files, links and programs wired together | the seven above | no |
+| `lab` | One house: files, links and programs wired together | the eight above | no |
 | `sound` | The owner's mouth and ears | | speech service, ffmpeg |
 | `phone` | A device that keeps to the contract of the orchestrator | | network |
 | `scenario` | Read scenarios and name mistakes | `link`, `sound`, `world` for their words | reads files |
