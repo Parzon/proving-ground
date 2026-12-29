@@ -1,11 +1,12 @@
 """The invented house, and counting in it."""
 
+import hashlib
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from proving_ground.clock import clock_shift
-from proving_ground.lab import with_stand_ins
+from proving_ground.lab import is_token_of, with_stand_ins
 from proving_ground.world import build, count
 
 NOW = datetime(2026, 12, 29, 9, 30, tzinfo=UTC)
@@ -41,6 +42,12 @@ def test_the_clock_is_moved_forward_and_never_back():
     assert clock_shift(NOW, "") == timedelta(0)
     assert clock_shift(NOW, "23:59:50") == timedelta(hours=14, minutes=29, seconds=50)
     assert clock_shift(NOW, "09:00:00") == timedelta(hours=23, minutes=30)
+
+
+def test_a_token_is_known_by_its_hash_also_when_it_begins_with_a_dash():
+    stored = "sha256:" + hashlib.sha256(b"-abc").hexdigest() + "\n"
+    assert is_token_of("-abc", stored)
+    assert not is_token_of("abc", stored)
 
 
 def test_our_agents_stand_before_the_closing_table():

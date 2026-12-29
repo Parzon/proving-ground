@@ -5,6 +5,7 @@ programs of this test, the speech service (through a link) and the language mode
 through at a time).
 """
 
+import hashlib
 import os
 import re
 import subprocess
@@ -227,10 +228,11 @@ class Lab:
             timeout=30,
             check=False,
         )
-        found = re.findall(r"\b[A-Za-z0-9_-]{32,}\b", done.stdout)
-        if done.returncode or not found:
-            raise ProgramError(f"the bridge made no token: {done.stderr.strip()[-200:]}")
-        return str(found[0])
+        token = done.stdout.strip()
+        stored = self.world.home / ".config/home-inbox/token"
+        if done.returncode or not stored.exists() or not is_token_of(token, stored.read_text()):
+            raise ProgramError(f"the bridge made no token that can be used: {done.stderr.strip()[-200:]}")
+        return token
 
     def _cockpit(self) -> Program:
         world = self.world
@@ -306,6 +308,11 @@ class Lab:
 
     def _url(self, link: str) -> str:
         return f"http://127.0.0.1:{self.links[link].port}"
+
+
+def is_token_of(token: str, stored: str) -> bool:
+    """Whether the bridge will know this token: it keeps only "sha256:" and the hash."""
+    return stored.strip() == "sha256:" + hashlib.sha256(token.encode()).hexdigest()
 
 
 def agent_ids(entries: str) -> set[str]:

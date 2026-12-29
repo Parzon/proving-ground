@@ -66,7 +66,12 @@ def try_scenario(
         return _with(result, SPOILT, second)
     if not second.problems:
         return replace(_with(result, SHAKY, second), problems=first.problems, folder=first.folder)
-    return _with(result, BROKEN, first if second.is_spoilt else second)
+    if first.is_spoilt or second.is_spoilt:
+        return _with(result, BROKEN, first if second.is_spoilt else second)
+    before = tuple(
+        f"the first time: {problem}" for problem in first.problems if problem not in second.problems
+    )
+    return _with(result, BROKEN, replace(second, problems=second.problems + before))
 
 
 def _with(result: Result, state: str, attempt: Attempt) -> Result:

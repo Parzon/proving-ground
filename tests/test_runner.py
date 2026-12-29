@@ -33,6 +33,12 @@ def test_a_failure_is_tried_once_more(attempts, state):
     assert bool(result.problems) == (state != WORKS)
 
 
+def test_two_different_failures_are_both_told():
+    left = [BAD, Attempt(("it is cold",), 1.0)]
+    result = try_scenario(scenario(), lambda _: left.pop(0), lambda _: "", BLANK)
+    assert result.problems == ("it is cold", "the first time: it is dark")
+
+
 def test_what_waits_is_not_played():
     result = try_scenario(scenario(), lambda _: pytest.fail("played"), lambda _: "needs the tutor", BLANK)
     assert (result.state, result.problems) == (WAITS, ("needs the tutor",))
