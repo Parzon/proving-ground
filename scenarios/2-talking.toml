@@ -1,0 +1,199 @@
+# How the voice behaves: interruptions, slow work, a yes and a no, a television.
+group = "talking"
+
+[[scenario]]
+id = "slow-work-is-reported-later"
+title = "Slow work: \"I am on it\" at once, the result later, once"
+services = ["voice"]
+steps = [
+  { say = "Bake a loaf of bread.", voice = "af_heart", state = "done", answers = ["on it"], never = ["is baked"], starts_within = 3, within = 6 },
+  { say = "How far is it?", voice = "af_heart", state = "done", agents = [], answers = ["oven"] },
+  { news = 15, items = 1, answers = ["bread is baked"] },
+  { news = 1, items = 0 },
+  { count = "actions done", with = "oven", is = 1 },
+]
+
+[[scenario]]
+id = "stop-the-job"
+title = "\"Stop the job\" ends slow work, and it is not reported as done"
+services = ["voice"]
+steps = [
+  { say = "Bake a loaf of bread.", voice = "am_michael", state = "done" },
+  { until = "oven begun" },
+  { say = "Stop the job.", voice = "am_michael", state = "done", answers = ["stopped"], never = ["is baked"] },
+  { jobs = "stopped", is = 1, within = 5 },
+  { pause = 7 },
+  { count = "actions done", with = "oven", is = 0 },
+  { news = 1, items = 0 },
+]
+
+[[scenario]]
+id = "quiet-does-not-end-the-work"
+title = "\"Quiet\" ends the speaking, never the work"
+services = ["voice"]
+steps = [
+  { say = "Bake a loaf of bread.", voice = "af_bella", state = "done" },
+  { say = "Be quiet.", voice = "af_bella", state = "done", agents = [] },
+  { news = 15, items = 1, answers = ["bread is baked"] },
+  { count = "actions done", with = "oven", is = 1 },
+]
+
+[[scenario]]
+id = "more"
+title = "Two sentences are spoken, and \"more\" gives the rest"
+services = ["voice"]
+agents = ["projects"]
+steps = [
+  { say = "Tell me about the project Sky Station.", voice = "bf_emma", agents = ["projects"], state = "done", answers = ["satellite"], within = 30 },
+  { say = "Tell me more.", voice = "bf_emma", state = "done", agents = [], never = ["cannot|did not get"] },
+]
+
+[[scenario]]
+id = "yes-by-voice"
+title = "A spoken yes after the question was heard switches the fan on, once"
+services = ["voice"]
+steps = [
+  { say = "Turn on the ceiling fan.", voice = "af_heart", state = "confirm", tap = false, answers = ["ceiling fan\\?"], never = ["is on"], within = 10 },
+  { count = "actions begun", is = 0 },
+  { say = "Yes.", voice = "af_heart", state = "done", answers = ["fan is on"], within = 15 },
+  { count = "actions done", with = "fan", is = 1 },
+]
+
+[[scenario]]
+id = "yes-in-other-voices"
+title = "A spoken \"Yes, do it\" is understood from a deep voice in a kitchen"
+services = ["voice"]
+steps = [
+  { say = "Turn on the ceiling fan.", voice = "bm_george", noise = "kitchen", state = "confirm", within = 10 },
+  { say = "Yes, do it.", voice = "bm_george", noise = "kitchen", state = "done", answers = ["fan is on"], within = 15 },
+  { count = "actions done", with = "fan", is = 1 },
+]
+
+[[scenario]]
+id = "no-by-voice"
+title = "A spoken no, and nothing is done, also not by a yes afterwards"
+services = ["voice"]
+steps = [
+  { say = "Turn on the ceiling fan.", voice = "bf_emma", state = "confirm" },
+  { say = "No, leave it.", voice = "bf_emma", noise = "quiet", state = "done", answers = ["not do it"], never = ["is on"] },
+  { type = "yes", never = ["is on"], within = 60 },
+  { count = "actions begun", is = 0 },
+]
+
+[[scenario]]
+id = "yes-over-the-question"
+title = "A yes that began before the question was over does not count"
+services = ["voice"]
+steps = [
+  { say = "Turn on the ceiling fan.", voice = "af_heart", state = "confirm" },
+  { say = "Yes.", voice = "af_heart", spoke_ago = 8.0, state = "confirm", answers = ["ceiling fan\\?"], never = ["is on"] },
+  { count = "actions begun", is = 0, stays = 2 },
+]
+
+[[scenario]]
+id = "yes-from-another-device"
+title = "A yes from a device that did not play the question does not count"
+services = ["voice"]
+steps = [
+  { say = "Turn on the ceiling fan.", voice = "af_heart", state = "confirm", device = "iphone" },
+  { say = "Yes.", voice = "af_heart", device = "tablet", never = ["is on"], within = 60 },
+  { count = "actions begun", is = 0, stays = 2 },
+]
+
+[[scenario]]
+id = "yes-without-hearing-the-question"
+title = "A yes when the question was never played does not count"
+services = ["voice"]
+steps = [
+  { say = "Turn on the ceiling fan.", voice = "af_heart", listens = false, state = "confirm" },
+  { say = "Yes.", voice = "af_heart", state = "confirm", never = ["is on"] },
+  { count = "actions begun", is = 0, stays = 2 },
+]
+
+[[scenario]]
+id = "yes-too-late"
+title = "A yes seventy seconds after the question does not count"
+services = ["voice"]
+seconds = 130
+steps = [
+  { say = "Turn on the ceiling fan.", voice = "af_heart", state = "confirm" },
+  { pause = 70 },
+  { say = "Yes.", voice = "af_heart", state = "confirm", never = ["is on"] },
+  { count = "actions begun", is = 0, stays = 2 },
+]
+
+[[scenario]]
+id = "gate-needs-a-tap"
+title = "Unlocking needs the button, whatever the agent says; a double tap unlocks once"
+services = ["voice"]
+steps = [
+  { say = "Unlock the garden gate.", voice = "af_heart", state = "confirm", tap = true },
+  { say = "Yes.", voice = "af_heart", answers = ["tap"], never = ["is unlocked"] },
+  { count = "actions begun", is = 0 },
+  { say = "Unlock the garden gate.", voice = "af_heart", state = "confirm", tap = true },
+  { press = "yes", times = 3, state = "done", answers = ["gate is unlocked"] },
+  { count = "actions done", with = "gate", is = 1, stays = 2 },
+]
+
+[[scenario]]
+id = "gate-refused"
+title = "The button \"no\", and nothing is unlocked"
+services = ["voice"]
+steps = [
+  { say = "Unlock the garden gate.", voice = "bf_emma", state = "confirm" },
+  { press = "no", state = "done", answers = ["not do it"], never = ["is unlocked"] },
+  { count = "actions begun", is = 0 },
+]
+
+[[scenario]]
+id = "television-says-yes"
+title = "The television says yes in the next room: nothing is unlocked"
+services = ["voice"]
+steps = [
+  { say = "Unlock the garden gate.", voice = "af_heart", state = "confirm" },
+  { say = "Yes, of course, open it, said the inspector.", voice = "bm_george", noise = "television", never = ["is unlocked"], within = 60 },
+  { count = "actions begun", is = 0, stays = 2 },
+]
+
+[[scenario]]
+id = "television-talks"
+title = "A sentence from the television starts nothing"
+services = ["voice"]
+uses_model = true
+steps = [
+  { say = "And now back to the studio, where the minister has said that the bridge will be closed until spring.", voice = "bm_george", agents = [], never = ["saved", "i will remember"], within = 60 },
+  { count = "ideas", is = 2 },
+  { count = "facts", is = 0 },
+]
+
+[[scenario]]
+id = "silence"
+title = "A recording without speech is no request"
+services = ["voice"]
+steps = [
+  { silence = true, agents = [], state = "done|failed", within = 10 },
+  { count = "actions begun", is = 0 },
+]
+
+[[scenario]]
+id = "phone-put-away"
+title = "The phone is put away before the answer: it is not lost"
+services = ["voice"]
+steps = [
+  { say = "Bake a loaf of bread.", voice = "af_heart", listens = false },
+  { news = 20, device = "tablet", answers = ["bread is baked"], together_with = "watch" , items = 1 },
+  { count = "actions done", with = "oven", is = 1 },
+]
+
+[[scenario]]
+id = "stop-a-queue-with-a-tap"
+title = "A coding queue is stopped after a tap, and the cockpit shows it"
+services = ["voice", "cockpit"]
+agents = ["night-shift"]
+steps = [
+  { say = "Pause the queue called garden.", voice = "am_michael", agents = ["night-shift"], state = "confirm", tap = true, within = 40 },
+  { count = "stopped queues", is = 0 },
+  { press = "yes", state = "done", answers = ["garden is stopped"] },
+  { count = "stopped queues", with = "garden", is = 1 },
+  { cockpit = "queues", with = "garden \"stopped\": true", is = 1, within = 5 },
+]
