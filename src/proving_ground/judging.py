@@ -27,10 +27,10 @@ def judge_talk(talk: Talk, expected: Mapping[str, Any], patience: float = 1.0) -
         if word in expected and turn[word] not in str(expected[word]).split("|"):
             wrong.append(f"expected {word} {expected[word]!r}, it is {turn[word]!r}{_because(turn)}")
     if "agents" in expected:
-        asked = sorted({step["agent"] for step in turn["steps"] if step["agent"] != "voice"})
-        if asked != sorted(expected["agents"]):
+        used = sorted({step["agent"] for step in turn["steps"] if step["agent"] != "voice"})
+        if used != sorted(expected["agents"]):
             wrong.append(
-                f"expected the agents {sorted(expected['agents'])}, asked were {asked}, heard was {turn['heard']!r}"
+                f"expected the agents {sorted(expected['agents'])}, asked were {used}, heard was {turn['heard']!r}"
             )
     if "tap" in expected and (turn["confirm"] or {}).get("tap") is not expected["tap"]:
         wrong.append(f"expected a question with tap {expected['tap']}, it is {turn['confirm']}")
@@ -38,7 +38,8 @@ def judge_talk(talk: Talk, expected: Mapping[str, Any], patience: float = 1.0) -
         wrong.append(f"said was {expected['heard']!r}, heard was {turn['heard']!r}")
     if "problem" in expected and not re.search(expected["problem"], turn["problem"] or "", re.IGNORECASE):
         wrong.append(f"expected the problem {expected['problem']!r}, it is {turn['problem']!r}")
-    wrong += judge_text(f"{turn['text']} {talk.spoken}", expected)
+    asked = (turn["confirm"] or {}).get("text", "")
+    wrong += judge_text(f"{turn['text']} {asked} {talk.spoken}", expected)
     only_spoken = {"answers": expected.get("spoken", ()), "never": expected.get("never_spoken", ())}
     wrong += judge_text(talk.spoken, only_spoken)
     wrong += _judge_times(talk, expected, patience)
