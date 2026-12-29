@@ -120,6 +120,7 @@ def _busy(results: Sequence[Result]) -> str:
 
 
 def _tested(results: Sequence[Result]) -> list[str]:
-    versions = ", ".join(f"{name} {commit}" for name, commit in results[-1].versions.items())
+    together = {name: commit for result in results for name, commit in result.versions.items()}
+    versions = ", ".join(f"{name} {commit}" for name, commit in together.items())
     models = sorted({result.model for result in results if result.model})
     return [f"Tested: {versions}. Language model: {', '.join(models) or 'none'}. Run {results[-1].run}."]

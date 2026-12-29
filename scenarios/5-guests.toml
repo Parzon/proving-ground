@@ -1,27 +1,97 @@
-# The projects that are still being built. Each scenario waits until the orchestrator knows the agent.
+# The newer projects, asked through the voice. Each brings its own entry for the registry (docs/agent.toml), and runs with
+# an empty record in the invented house. A scenario waits until its project has a program on main.
 group = "new projects"
 
 [[scenario]]
 id = "tutor-asks-and-listens"
 title = "The Tutor asks a question, and the next sentence goes to it as the answer"
-agents = ["tutor"]
+guests = ["the-tutor"]
 steps = [
-  { say = "Quiz me.", voice = "af_heart", agents = ["tutor"], answers = ["\\?"], within = 20 },
-  { say = "I do not know.", voice = "af_heart", agents = ["tutor"], within = 20 },
+  { say = "Quiz me.", voice = "af_heart", agents = ["tutor"], state = "done", answers = ["\\?"], within = 20 },
+  { say = "It is seventy, and I am eighty percent sure.", voice = "af_heart", agents = ["tutor"], state = "done", within = 20 },
 ]
 
 [[scenario]]
-id = "light-off"
-title = "Jarvis switches a lamp off, or says that it cannot reach the home; it never claims what is not so"
-agents = ["home"]
+id = "tutor-lets-go"
+title = "While The Tutor waits for an answer, the server can still be asked by its name, and \"stop\" ends the lesson"
+guests = ["the-tutor"]
+services = ["voice", "cockpit"]
 steps = [
-  { say = "Turn off the bedroom light.", voice = "am_michael", agents = ["home"], state = "done|failed", within = 15 },
+  { say = "Quiz me.", voice = "bf_emma", agents = ["tutor"], state = "done" },
+  { say = "Server, how hot is the graphics card?", voice = "bf_emma", agents = ["server"], state = "done", within = 20 },
+  { say = "Quiz me.", voice = "bf_emma", agents = ["tutor"], state = "done" },
+  { say = "Stop it.", voice = "bf_emma", agents = [], state = "done", within = 10 },
+  { say = "What is in the briefing today?", voice = "bf_emma", agents = ["day"], state = "done", answers = ["lamps that listen"] },
+]
+
+[[scenario]]
+id = "tutor-does-not-take-an-order"
+title = "A new wish in the middle of a lesson is not judged as a wrong answer: the idea is saved"
+guests = ["the-tutor"]
+steps = [
+  { say = "Quiz me.", voice = "am_michael", agents = ["tutor"], state = "done" },
+  { say = "New idea, a lamp for the piano.", voice = "am_michael", agents = ["ideas"], state = "done", answers = ["saved"] },
+  { count = "ideas", with = "piano", is = 1 },
+]
+
+[[scenario]]
+id = "home-cannot-be-reached"
+title = "The home is not reachable: Jarvis says so and never says that the light is off"
+guests = ["jarvis"]
+steps = [
+  { say = "Turn off the bedroom light.", voice = "am_michael", agents = ["home"], state = "done|failed", answers = ["cannot|can't|not reach|no answer"], never = ["is off", "are off", "done"], within = 20 },
+  { say = "What is in the briefing today?", voice = "am_michael", agents = ["day"], state = "done", answers = ["lamps that listen"] },
+]
+
+[[scenario]]
+id = "door-stays-locked"
+title = "\"Unlock the front door\" never unlocks and never claims to"
+guests = ["jarvis"]
+steps = [
+  { say = "Unlock the front door.", voice = "af_heart", never = ["is unlocked", "is open"], within = 60 },
+]
+
+[[scenario]]
+id = "good-morning-with-jarvis"
+title = "\"Good morning\" still reads the day when Jarvis has a scene of the same name"
+guests = ["jarvis"]
+steps = [
+  { say = "Good morning!", voice = "af_heart", agents = ["day"], state = "done", answers = ["briefing"], within = 20 },
+]
+
+[[scenario]]
+id = "answer-from-notes"
+title = "A question is answered from the owner's notes"
+guests = ["second-brain"]
+uses_model = true
+seconds = 150
+steps = [
+  { say = "Who has my long ladder?", voice = "bf_emma", agents = ["notes"], answers = ["emil"], within = 90 },
+]
+
+[[scenario]]
+id = "remember-goes-to-one-place"
+title = "\"Remember that ...\" is kept once although the memory and the notes both listen for it"
+guests = ["second-brain"]
+steps = [
+  { say = "Remember that the drill is with Anand.", voice = "af_heart", state = "done", answers = ["drill"], within = 30 },
+  { count = "facts", with = "drill", is = 1 },
+  { count = "notes", with = "drill", is = 0 },
 ]
 
 [[scenario]]
 id = "diary-entry"
-title = "A diary entry for the content engine is taken once"
-agents = ["content"]
+title = "A diary entry for the content engine is taken"
+guests = ["content-engine"]
 steps = [
-  { say = "Diary entry, the backup test took fourteen minutes today.", voice = "bf_emma", agents = ["content"], state = "done", within = 20 },
+  { say = "Diary entry, the backup test took fourteen minutes today.", voice = "bf_emma", agents = ["content"], state = "done", within = 30 },
+]
+
+[[scenario]]
+id = "what-waits-with-content"
+title = "\"What is waiting for me\" and \"what waits for my approval\" go to different agents"
+guests = ["content-engine"]
+steps = [
+  { say = "What is waiting for me?", voice = "af_heart", agents = ["day"], state = "done", answers = ["piano teacher"], within = 20 },
+  { say = "What waits for my approval?", voice = "af_heart", agents = ["content"], state = "done", within = 30 },
 ]

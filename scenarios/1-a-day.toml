@@ -121,16 +121,6 @@ steps = [
 ]
 
 [[scenario]]
-id = "answer-from-notes"
-title = "A question is answered from the owner's notes"
-services = ["voice"]
-agents = ["notes"]
-uses_model = true
-steps = [
-  { say = "Who has my long ladder?", voice = "bf_emma", agents = ["notes"], state = "done", answers = ["emil"], within = 60 },
-]
-
-[[scenario]]
 id = "follow-up-question"
 title = "\"And the third one?\" is understood from what was said before"
 services = ["voice"]

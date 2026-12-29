@@ -4,7 +4,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from proving_ground.lab import clock_shift, with_stand_ins
+from proving_ground.clock import clock_shift
+from proving_ground.lab import with_stand_ins
 from proving_ground.world import build, count
 
 NOW = datetime(2026, 12, 29, 9, 30, tzinfo=UTC)

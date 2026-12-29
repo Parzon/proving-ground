@@ -46,6 +46,13 @@ def test_a_missing_agent_or_program_is_named(tmp_path):
     assert "home-inbox" in missing_part(scenario(services=("bridge",)), builds)
 
 
+def test_only_the_projects_that_take_part_are_named():
+    blank = Result("r", "", "", "", "", "", {"orchestrator": "a", "home-inbox": "b", "the-tutor": "c"})
+    played = scenario(services=("bridge",), guests=("the-tutor",))
+    result = try_scenario(played, lambda _: GOOD, lambda _: "", blank)
+    assert result.versions == {"home-inbox": "b", "the-tutor": "c"}
+
+
 def test_scenarios_are_chosen_by_name_or_group():
     listed = [scenario("a"), scenario("b", group="h"), scenario("c")]
     assert choose(listed, []) == listed

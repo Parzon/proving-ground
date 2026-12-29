@@ -14,7 +14,7 @@ steps = [
 ]
 ```
 
-Optional for a scenario: `agents` (ids that the orchestrator must know, otherwise the scenario waits), `seconds` (its time limit, 90), `clock = "23:59:50"` (its programs believe it is that late; `clock_zone = "UTC"` for the day in UTC), `uses_model = true` (a remark for the reader: the answer depends on the language model).
+Optional for a scenario: `guests = ["the-tutor"]` (projects without a service that the voice can ask; each brings its own `docs/agent.toml`), `agents` (ids that the orchestrator must know, otherwise the scenario waits), `seconds` (its time limit, 90), `clock = "23:59:50"` (its programs believe it is that late; `clock_zone = "UTC"` for the day in UTC), `uses_model = true` (a remark for the reader: the answer depends on the language model).
 
 ## The owner speaks to the voice
 

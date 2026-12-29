@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from proving_ground.lab import SERVICES
+from proving_ground.lab import GUESTS, SERVICES
 from proving_ground.link import LOSE_ANSWER, LOSE_REQUEST, STATES
 from proving_ground.sound import NOISES, VOICES
 from proving_ground.world import THINGS
@@ -110,6 +110,7 @@ class Scenario:
     steps: tuple[Step, ...]
     services: tuple[str, ...] = ("voice",)
     agents: tuple[str, ...] = ()
+    guests: tuple[str, ...] = ()
     clock: str = ""
     clock_zone: str = ""
     seconds: float = 90.0
@@ -135,7 +136,18 @@ def read_scenarios(folder: Path) -> list[Scenario]:
 def _scenario(entry: dict[str, Any], group: str, file: str) -> Scenario:
     name = entry.get("id", "")
     where = f"{file}, {name or 'a scenario without an id'}"
-    known = {"id", "title", "steps", "services", "agents", "clock", "clock_zone", "seconds", "uses_model"}
+    known = {
+        "id",
+        "title",
+        "steps",
+        "services",
+        "agents",
+        "clock",
+        "clock_zone",
+        "seconds",
+        "uses_model",
+        "guests",
+    }
     if unknown := set(entry) - known:
         raise ScenarioError(f"{where}: unknown word: {', '.join(sorted(unknown))}")
     if (
@@ -147,15 +159,16 @@ def _scenario(entry: dict[str, Any], group: str, file: str) -> Scenario:
     services = tuple(entry.get("services", ["voice"]))
     if wrong := set(services) - set(SERVICES):
         raise ScenarioError(f"{where}: there is no service {', '.join(sorted(wrong))}")
+    guests = tuple(entry.get("guests", ()))
+    if wrong := set(guests) - set(GUESTS):
+        raise ScenarioError(f"{where}: there is no guest {', '.join(sorted(wrong))}")
     if not re.fullmatch(r"(\d\d:\d\d:\d\d)?", entry.get("clock", "")):
         raise ScenarioError(f"{where}: clock must look like 23:59:40")
     steps = tuple(
         _step(step, f"{where}, step {number}") for number, step in enumerate(entry["steps"], start=1)
     )
-    rest = {key: value for key, value in entry.items() if key not in ("steps", "services", "agents")}
-    return Scenario(
-        group=group, steps=steps, services=services, agents=tuple(entry.get("agents", ())), **rest
-    )
+    lists = {"services": services, "agents": tuple(entry.get("agents", ())), "guests": guests}
+    return Scenario(**{**entry, "group": group, "steps": steps, **lists})
 
 
 def _step(entry: Any, where: str) -> Step:

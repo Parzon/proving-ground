@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 from proving_ground import results as kept
 from proving_ground.agent import serve
-from proving_ground.lab import SERVICES
+from proving_ground.lab import GUESTS, SERVICES
 from proving_ground.live import model_id
 from proving_ground.night import night
 from proving_ground.report import headline, report
@@ -109,12 +109,16 @@ def _builds(settings: Settings, at: Sequence[str]) -> dict[str, Build]:
     refs = dict(settings.refs)
     for entry in at:
         project, mark, ref = entry.partition("=")
-        if not mark or project not in SERVICES.values():
-            raise ValueError(f"--at takes PROJECT=COMMIT with one of {', '.join(SERVICES.values())}")
+        if not mark or project not in (*SERVICES.values(), *GUESTS):
+            raise ValueError(
+                f"--at takes PROJECT=COMMIT with one of {', '.join((*SERVICES.values(), *GUESTS))}"
+            )
         refs[project] = ref
     found = {}
-    for project in SERVICES.values():
+    for project in (*SERVICES.values(), *GUESTS):
         repository = settings.projects / project
+        if not repository.is_dir():
+            continue
         commit = find_commit(repository, refs.get(project, "main"))
         if has_program(repository, commit):
             found[project] = take(repository, commit, settings.builds)

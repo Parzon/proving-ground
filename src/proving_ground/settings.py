@@ -23,9 +23,6 @@ class Settings:
     own: Path
     projects: Path = Path("~/projects")
     models: Path = Path("~/local-ai/models-cpu")
-    fake_clock: Path = Path(
-        "~/local-ai/models-cpu/tools/faketime/x/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1"
-    )
     nightshift: Path = Path("/opt/local-ai/nightshift/nightshift.py")
     interpreters: tuple[Path, ...] = (Path("~/.local/share/uv/python"),)
     time_zone: str = "Asia/Kolkata"

@@ -11,10 +11,11 @@ import subprocess
 import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from proving_ground import clock
 from proving_ground.link import Link, free_port
 from proving_ground.programs import Fence, Program, ProgramError
 from proving_ground.settings import Settings
@@ -31,6 +32,10 @@ SERVICES = {
 """What scenarios call a service, and the project it belongs to; those that others need stand last and start first.
 Without a "speech" of its own a house uses the live speech service, which keeps nothing."""
 
+GUESTS = ("the-tutor", "jarvis", "second-brain", "content-engine", "meeting-notes", "studio")
+"""Projects that are asked through the voice and have no service of their own. Their entry for the registry is in
+docs/agent.toml. All of them keep their data below the home folder, which in a house is an invented one."""
+
 OWN_SOURCE = Path(__file__).resolve().parent.parent
 QUIET = {
     "CUDA_VISIBLE_DEVICES": "",
@@ -46,6 +51,7 @@ class Order:
     `clock_zone` the zone in which it is meant, "" for the owner's."""
 
     services: tuple[str, ...]
+    guests: tuple[str, ...] = ()
     clock: str = ""
     clock_zone: str = ""
 
@@ -57,7 +63,9 @@ class Lab:
         self.settings = settings
         self.builds = builds
         self.zone = ZoneInfo(settings.time_zone)
-        self.shift = clock_shift(datetime.now(ZoneInfo(order.clock_zone or settings.time_zone)), order.clock)
+        self.shift = clock.clock_shift(
+            datetime.now(ZoneInfo(order.clock_zone or settings.time_zone)), order.clock
+        )
         self.world: World = build(Path(tempfile.mkdtemp(prefix="proving-ground-")), self.now())
         self.ports = {name: free_port() for name in ("voice", "bridge", "cockpit", "speech")}
         speech = self.ports["speech"] if "speech" in order.services else settings.speech_port
@@ -68,6 +76,7 @@ class Lab:
         it may not, and so it uses the models itself, which is slower."""
         self.token = ""
         self.programs: dict[str, Program] = {}
+        self._guests = [builds[name] for name in order.guests]
         self._write_commands()
         for name in SERVICES:
             if name in order.services:
@@ -108,23 +117,19 @@ class Lab:
             "TZ": self.settings.time_zone,
         }
         own = {"PYTHONPATH": f"{build.source}:{OWN_SOURCE}", "PROVING_ACTIONS": str(self.world.actions)}
-        return {**QUIET, **base, **nowhere, **own, **self._clock(), **more}
-
-    def _clock(self) -> dict[str, str]:
-        if not self.shift:
-            return {}
-        seconds = f"{self.shift.total_seconds():+.0f}s"
         return {
-            "LD_PRELOAD": str(self.settings.fake_clock),
-            "FAKETIME": seconds,
-            "FAKETIME_DONT_FAKE_MONOTONIC": "1",
+            **QUIET,
+            **base,
+            **nowhere,
+            **own,
+            **clock.environment(self.shift, self.settings.builds),
+            **more,
         }
 
     def _fence(self, connect: Sequence[int] = (), listen: Sequence[int] = ()) -> Fence:
         read = (
-            *(each.folder for each in self.builds.values()),  # they call each other's commands
             OWN_SOURCE,
-            self.settings.fake_clock,
+            self.settings.builds,
             self.settings.models,
             *self.settings.interpreters,
         )
@@ -149,7 +154,9 @@ class Lab:
         world, build = self.world, self.builds["orchestrator"]
         entries = (build.folder / "agents.toml").read_text(encoding="utf-8")
         ours = (Path(__file__).parent / "stand_ins.toml").read_text(encoding="utf-8")
-        (world.settings / "agents.toml").write_text(with_stand_ins(entries, ours))
+        (world.settings / "agents.toml").write_text(
+            with_stand_ins(entries, "\n\n".join([ours, *self._guest_entries(entries)]))
+        )
         lines = {
             "port": self.ports["voice"],
             "time_zone": self.settings.time_zone,
@@ -240,6 +247,11 @@ class Lab:
         program.environment = {**program.environment, "CPU_VOICE_MODELS": f"{self.settings.models}/cpu-voice"}
         return program
 
+    def _guest_entries(self, entries: str) -> list[str]:
+        """What the guests want to have in the registry, unless the orchestrator knows them already."""
+        found = [(build.folder / "docs/agent.toml").read_text(encoding="utf-8") for build in self._guests]
+        return [text for text in found if not agent_ids(text) & agent_ids(entries)]
+
     # Commands that the programs call by name
 
     def _write_commands(self) -> None:
@@ -253,6 +265,10 @@ class Lab:
         if speech:
             words = f"CPU_VOICE_MODELS={self.settings.models}/cpu-voice exec {speech.python} -m cpu_voice"
             self._command("cpu-voice", words)
+
+        for guest in self._guests:
+            module = guest.project.replace("-", "_")
+            self._command(guest.project, f"PYTHONPATH={guest.source} exec {guest.python} -m {module}")
 
     def _command(self, name: str, words: str) -> None:
         path = self.world.bin / name
@@ -275,14 +291,9 @@ class Lab:
         return f"http://127.0.0.1:{self.links[link].port}"
 
 
-def clock_shift(now: datetime, clock: str) -> timedelta:
-    """How far the clock of the programs is ahead, so that it shows `clock` ("23:59:40") now. Whole seconds."""
-    if not clock:
-        return timedelta(0)
-    hour, minute, second = (int(part) for part in clock.split(":"))
-    wanted = now.replace(hour=hour, minute=minute, second=second, microsecond=0)
-    ahead = wanted - now.replace(microsecond=0)
-    return ahead if ahead > timedelta(0) else ahead + timedelta(days=1)
+def agent_ids(entries: str) -> set[str]:
+    """The ids in a registry."""
+    return set(re.findall(r'^id\s*=\s*"([^"]+)"', entries, re.MULTILINE))
 
 
 def with_stand_ins(entries: str, ours: str) -> str:

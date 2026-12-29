@@ -15,7 +15,7 @@ from typing import Any
 
 from proving_ground.acting import Stage
 from proving_ground.judging import doubled, judge_sounds
-from proving_ground.lab import SERVICES, Lab, Order
+from proving_ground.lab import SERVICES, Lab, Order, agent_ids
 from proving_ground.phone import PhoneError
 from proving_ground.programs import ProgramError
 from proving_ground.results import BROKEN, SHAKY, SPOILT, WAITS, WORKS, Result
@@ -46,8 +46,13 @@ def try_scenario(
     missing: Callable[[Scenario], str],
     blank: Result,
 ) -> Result:
-    """The result of a scenario; `blank` has what is the same for the whole run. `perform` is called once or twice."""
-    result = replace(blank, scenario=scenario.id, title=scenario.title, group=scenario.group)
+    """The result of a scenario; `blank` has what is the same for the whole run; of its
+    versions only those of the projects that take part are kept. `perform` is called once or twice."""
+    used = {*(SERVICES[service] for service in scenario.services), *scenario.guests}
+    versions = {project: commit for project, commit in blank.versions.items() if project in used}
+    result = replace(
+        blank, scenario=scenario.id, title=scenario.title, group=scenario.group, versions=versions
+    )
     load = round(os.getloadavg()[0], 1)
     result = replace(result, at=datetime.now(UTC).isoformat(timespec="seconds"), load=load)
     why = missing(scenario)
@@ -81,11 +86,13 @@ def missing_part(scenario: Scenario, builds: Mapping[str, Build]) -> str:
     for service in scenario.services:
         if SERVICES[service] not in builds:
             return f"needs {SERVICES[service]}, which has no program on this commit"
+    for guest in scenario.guests:
+        if guest not in builds or not (builds[guest].folder / "docs/agent.toml").exists():
+            return f"needs {guest}, which has no agent on this commit"
     if not scenario.agents:
         return ""
     entries = (builds["orchestrator"].folder / "agents.toml").read_text(encoding="utf-8")
-    known = set(re.findall(r'^id\s*=\s*"([^"]+)"', entries, re.MULTILINE))
-    absent = sorted(set(scenario.agents) - known)
+    absent = sorted(set(scenario.agents) - agent_ids(entries))
     return f"needs the agent {', '.join(absent)}, which the orchestrator does not know yet" if absent else ""
 
 
@@ -94,7 +101,9 @@ def perform(scenario: Scenario, settings: Settings, builds: Mapping[str, Build],
     began = time.monotonic()
     folder = ""
     try:
-        with Lab(settings, builds, Order(scenario.services, scenario.clock, scenario.clock_zone)) as lab:
+        with Lab(
+            settings, builds, Order(scenario.services, scenario.guests, scenario.clock, scenario.clock_zone)
+        ) as lab:
             folder = str(lab.world.root)
             stage = Stage(lab, sound, scenario)
             problems = _play(stage, scenario, began)

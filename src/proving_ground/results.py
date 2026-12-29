@@ -110,8 +110,10 @@ def unfinished(
 ) -> Unfinished | None:
     """The newest run, when it was on the same commits and some of `wanted` are missing in it."""
     listed = list(results)
-    if not listed or dict(listed[-1].versions) != dict(versions):
+    if not listed:
         return None
     run = listed[-1].run
+    if any(not each.versions.items() <= versions.items() for each in listed if each.run == run):
+        return None
     done = frozenset(result.scenario for result in listed if result.run == run and result.state != SPOILT)
     return Unfinished(run, done) if set(wanted) - done and done <= set(wanted) else None

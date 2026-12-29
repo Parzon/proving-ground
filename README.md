@@ -21,7 +21,7 @@ The first lines are for the owner, the rest for whoever repairs it: what was exp
 
 ## Run it
 
-Needs Linux 6.12 or newer, git, ffmpeg, [uv](https://docs.astral.sh/uv/), the sibling projects in `~/projects`, a speech service ([cpu-voice](https://github.com/Parzon/cpu-voice)) and a language model on their usual ports. The clock tests need [libfaketime](https://github.com/wolfcw/libfaketime).
+Needs Linux 6.12 or newer, git, ffmpeg, [uv](https://docs.astral.sh/uv/), the sibling projects in `~/projects`, a speech service ([cpu-voice](https://github.com/Parzon/cpu-voice)) and a language model on their usual ports. The clock tests need gcc.
 
 ```bash
 git clone https://github.com/Parzon/proving-ground && cd proving-ground
@@ -63,4 +63,4 @@ Python 3.12 and its standard library. See [docs/architecture.md](docs/architectu
 
 ## Licence
 
-MIT. What it uses and does not contain: libfaketime (GPL-2), ffmpeg (LGPL or GPL), both started as they are.
+MIT. It uses ffmpeg (LGPL or GPL) as a program of its own, and nothing else but Python.
