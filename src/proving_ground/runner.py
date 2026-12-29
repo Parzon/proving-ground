@@ -176,7 +176,8 @@ def actions_of(world: World) -> list[dict[str, Any]]:
 
 
 def _times(stage: Stage) -> tuple[tuple[str, float, float], ...]:
-    """For each spoken answer: "model" or "at once", the first sound, the first word of the answer."""
+    """For each spoken answer: how the agent was chosen ("model" or "at once"), the first sound, the first word of the
+    answer. An agent that was chosen at once may still ask the model itself."""
     found = []
     for talk in stage.talks:
         marks = talk.turn.get("marks") or {}

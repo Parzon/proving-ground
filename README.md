@@ -9,15 +9,14 @@ Proves that all the projects of a home server work together, by using them as th
 Every project tests itself; nobody tests the whole. The proving ground speaks to the house with several voices, with noise in the room, listens to the answer, presses the buttons, breaks things in the middle, and then counts what is really on the disk.
 
 ```
-84 of 89 work, 5 broken.
+85 of 89 work, 3 broken, 1 shaky.
 
-  BROKEN  Thirty voice notes that begin with "Idea", five voices: all reach the idea box  (since 29 Dec 14:48, no project had changed)
   BROKEN  "Yes" and "No" alone are understood, from five voices in three kinds of noise  (never worked, first tried 29 Dec 12:14)
   BROKEN  "Stop", "More" and "Quiet" alone are understood  (never worked, first tried 29 Dec 12:15)
   BROKEN  While The Tutor waits for an answer, the server can still be asked by its name, and "stop" ends the lesson  (since 29 Dec 14:59, after orchestrator 2b9f03586e -> 9fe30e759f, the-tutor f7d3b95db1 -> a2292fdde6)
-  BROKEN  A question is answered from the owner's notes  (never worked, first tried 29 Dec 15:00)
+  SHAKY   The time comes at once, without a model  (failed once, then worked)
 
-  works   a day: 16, talking: 22, broken parts: 20, link, files, clock: 14, new projects: 12
+  works   a day: 16, talking: 22, broken parts: 20, link, files, clock: 14, new projects: 13
 
 To repair
 ---------
@@ -25,11 +24,15 @@ To repair
 tutor-lets-go (broken)
   step 2 (say 'Server, how hot is the graphics card?'): expected the agents ['server'], asked were ['tutor'], heard was 'Server how hot is the graphics card?'
   repeat: proving-ground run --only tutor-lets-go --at orchestrator=9fe30e759f --at flight-deck=a1d952a9dc --at the-tutor=a2292fdde6
-  logs and files: /tmp/proving-ground-_fnmunqf
+  logs and files: /tmp/proving-ground-xgzilgfa
 ...
+
+The machine had a load of 14 to 41 on 24 processors; times are to be read with that.
+End of speech to first sound, agent chosen at once: 0.8 s; to the answer 1.0 s, slowest 22.7 s (93 requests)
+End of speech to first sound, agent chosen by the model: 0.7 s; to the answer 2.7 s, slowest 6.8 s (6 requests)
 ```
 
-(The run of 29 December, 14:47. Two of the five were mistakes of the test itself and are repaired: the token and the notes.) The first lines are for the owner, the rest for whoever repairs it: what was expected, what came, since when, after which commit, and the command that plays it again.
+That is the run of 29 December, 15:04; the fault shown was repaired the same day. The first lines are for the owner, the rest for whoever repairs it: what was expected, what came, since when, after which commit, and the command that plays it again.
 
 - **Real programs, invented house.** For each scenario the committed versions of the projects start on free ports, with invented notes, ideas and queues. A fence in the kernel keeps them away from the owner's files and from the live services ([why](docs/decisions/0001-a-fence-not-only-settings.md)).
 - **Real sound.** Requests are spoken, mixed with noise and sent as a phone sends them; every spoken answer is transcribed again and compared.
