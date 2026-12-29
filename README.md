@@ -34,10 +34,11 @@ End of speech to first sound, agent chosen by the model: 0.7 s; to the answer 2.
 
 That is the run of 29 December, 15:04. The first two lines were a mistake of the test: its computer voices say single words badly. Recordings of real people are understood (yes 60, no 59, stop 58 of 60, with the version before), and the scenarios use those now. The Tutor's fault was real and was repaired the same day. The first lines are for the owner, the rest for whoever repairs it: what was expected, what came, since when, after which commit, and the command that plays it again.
 
-- **Real programs, invented house.** For each scenario the committed versions of the projects start on free ports, with invented notes, ideas and queues. A fence in the kernel keeps them away from the owner's files and from the live services ([why](docs/decisions/0001-a-fence-not-only-settings.md)).
+- **Real programs, invented house.** For each scenario the committed versions of the projects start on free ports, with invented notes, ideas, queues, meetings and lamps. A fence in the kernel keeps them away from the owner's files and from the live services ([why](docs/decisions/0001-a-fence-not-only-settings.md)).
+- **Real devices, as far as a server has them.** The iPhone app runs in a real Chrome with a sound file as its microphone; the room device hears a scene from a file.
 - **Real sound.** Requests are spoken, mixed with noise and sent as a phone sends them; every spoken answer is transcribed again and compared.
 - **Broken on purpose.** Services are killed in the middle, the model's queue is full, connections are slow and drop, files are damaged, the clock goes over midnight. Afterwards nothing may be lost, doubled, or claimed as done when it is not.
-- **Scenarios are text.** 90 of them in [scenarios/](scenarios/README.md).
+- **Scenarios are text.** 111 of them in [scenarios/](scenarios/README.md).
 
 ## Run it
 
@@ -80,7 +81,8 @@ Python 3.12 and its standard library. See [docs/architecture.md](docs/architectu
 - Answers of the language model differ from run to run. A scenario that fails is tried a second time and then called shaky; a rare fault can hide there.
 - Times depend on how busy the machine is. The report gives the load, and time limits are stretched by it.
 - Folders of old houses stay in /tmp until the next restart.
-- The iPhone app is not played in a browser; the pretend phone keeps to the same contract.
+- The iPhone app is played in Chrome on Linux, not on an iPhone.
+- Studio is asked and checks a script; no video is made.
 
 ## Licence
 
