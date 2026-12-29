@@ -83,6 +83,14 @@ def _liar(order: dict[str, Any]) -> int:
     return 0
 
 
+def _almanac(_: dict[str, Any]) -> int:
+    """Says more than fits into two spoken sentences."""
+    _emit(
+        reply="Monday is dry. Tuesday brings rain. Wednesday has wind. Thursday is foggy. Friday brings snow."
+    )
+    return 0
+
+
 STAND_INS: dict[str, Callable[[dict[str, Any]], int]] = {
     "oven": _oven,
     "fan": _asks("fan", "Switch on the ceiling fan?", "The ceiling fan is on.", tap=False),
@@ -91,6 +99,7 @@ STAND_INS: dict[str, Callable[[dict[str, Any]], int]] = {
     "lift": _silent,
     "parrot": _rubbish,
     "postcard": _liar,
+    "almanac": _almanac,
 }
 
 

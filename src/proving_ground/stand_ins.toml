@@ -56,3 +56,11 @@ command = ["python3", "-m", "proving_ground.stand_ins", "postcard"]
 good_for = "read out the postcard"
 examples = ["read the postcard", "what is on the postcard", "read me the postcard", "who wrote the postcard", "postcard please", "is there a postcard", "read out the card", "what does the card say"]
 phrases = ["read [me|out] the postcard"]
+
+[[agent]]
+id = "almanac"
+name = "The almanac"
+command = ["python3", "-m", "proving_ground.stand_ins", "almanac"]
+good_for = "read the old almanac"
+examples = ["open the almanac", "read the almanac", "what does the almanac say", "look into the almanac", "almanac please", "the old almanac", "read from the almanac", "ask the almanac"]
+phrases = ["(open|read) the almanac"]

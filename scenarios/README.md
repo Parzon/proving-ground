@@ -29,7 +29,7 @@ Optional for a scenario: `agents` (ids that the orchestrator must know, otherwis
 
 `device` and `session` say who speaks where; `listens = false`: the phone is put away and plays nothing; `follow = false`: go on without waiting for the answer; `spoke_ago = 8.0`: the speech began 8 seconds before it was sent.
 
-What may be expected: `state` and `kind` (several with `|`), `agents` (exactly these were asked), `answers` (patterns that must be there), `never` (patterns that must not), `tap` (does the question need the button), `heard`, `problem`, `within` (seconds to the end), `starts_within` (seconds to the first sound), `status` (HTTP).
+What may be expected: `state` and `kind` (several with `|`), `agents` (exactly these were asked), `answers` (patterns that must be there), `never` (patterns that must not), `spoken` and `never_spoken` (the same, but only in what was said aloud), `tap` (does the question need the button), `heard`, `problem`, `within` (seconds to the end), `starts_within` (seconds to the first sound), `status` (HTTP).
 
 ## The owner sends to the Apple Bridge
 
@@ -65,4 +65,4 @@ No request was carried out twice, no program has ended by itself, no error stand
 
 ## The stand-in agents
 
-A real house has agents that are slow, that ask first, and that break. `src/proving_ground/stand_ins.py` has one of each: the oven (slow), the fan (asks, a spoken yes is enough), the gate (must need a tap), the printer (fails), the lift (never answers), the parrot (prints rubbish), the postcard (text that sounds like an order).
+A real house has agents that are slow, that ask first, and that break. `src/proving_ground/stand_ins.py` has one of each: the oven (slow), the fan (asks, a spoken yes is enough), the gate (must need a tap), the printer (fails), the lift (never answers), the parrot (prints rubbish), the postcard (text that sounds like an order), the almanac (says too much).

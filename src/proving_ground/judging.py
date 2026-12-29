@@ -38,6 +38,8 @@ def judge_talk(talk: Talk, expected: Mapping[str, Any]) -> list[str]:
     if "problem" in expected and not re.search(expected["problem"], turn["problem"] or "", re.IGNORECASE):
         wrong.append(f"expected the problem {expected['problem']!r}, it is {turn['problem']!r}")
     wrong += judge_text(f"{turn['text']} {talk.spoken}", expected)
+    only_spoken = {"answers": expected.get("spoken", ()), "never": expected.get("never_spoken", ())}
+    wrong += judge_text(talk.spoken, only_spoken)
     wrong += _judge_times(talk, expected)
     return wrong
 

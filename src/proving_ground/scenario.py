@@ -15,7 +15,19 @@ from proving_ground.link import LOSE_ANSWER, LOSE_REQUEST, STATES
 from proving_ground.sound import NOISES, VOICES
 from proving_ground.world import THINGS
 
-_ANSWER = {"agents", "state", "kind", "answers", "never", "within", "starts_within", "tap", "problem"}
+_ANSWER = {
+    "agents",
+    "state",
+    "kind",
+    "answers",
+    "never",
+    "within",
+    "starts_within",
+    "tap",
+    "problem",
+    "spoken",
+    "never_spoken",
+}
 _DEVICE = {"device", "session", "listens", "follow"}
 _SPOKEN = {"voice", "noise", "heard", "spoke_ago"}
 _COUNT = {"with", "is", "within", "stays"}
@@ -162,7 +174,7 @@ def _step(entry: Any, where: str) -> Step:
             raise ScenarioError(f"{where}: {word} cannot be {value!r}; use one of {', '.join(VALUES[word])}")
     if "understood_as" in options:
         _check_pattern(options["understood_as"], where)
-    for word in ("answers", "never"):
+    for word in ("answers", "never", "spoken", "never_spoken"):
         for pattern in options.get(word, []):
             _check_pattern(pattern, where)
     if verb == "together":

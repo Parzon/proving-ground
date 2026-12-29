@@ -33,7 +33,7 @@ title = "\"Quiet\" ends the speaking, never the work"
 services = ["voice"]
 steps = [
   { say = "Bake a loaf of bread.", voice = "af_bella", state = "done" },
-  { say = "Be quiet.", voice = "af_bella", state = "done", agents = [] },
+  { say = "Quiet.", voice = "af_bella", state = "done", agents = [], within = 8 },
   { news = 15, items = 1, answers = ["bread is baked"] },
   { count = "actions done", with = "oven", is = 1 },
 ]
@@ -42,10 +42,9 @@ steps = [
 id = "more"
 title = "Two sentences are spoken, and \"more\" gives the rest"
 services = ["voice"]
-agents = ["projects"]
 steps = [
-  { say = "Tell me about the project Sky Station.", voice = "bf_emma", agents = ["projects"], state = "done", answers = ["satellite"], within = 30 },
-  { say = "Tell me more.", voice = "bf_emma", state = "done", agents = [], never = ["cannot|did not get"] },
+  { say = "Read the almanac.", voice = "bf_emma", agents = ["almanac"], state = "done", spoken = ["tuesday", "more"], never_spoken = ["wednesday", "friday"], within = 12 },
+  { say = "Tell me more.", voice = "bf_emma", state = "done", agents = [], spoken = ["wednesday", "friday"], never_spoken = ["monday"], within = 12 },
 ]
 
 [[scenario]]
