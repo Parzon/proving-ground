@@ -33,6 +33,9 @@ _DEVICE = {"device", "session", "listens", "follow"}
 _SPOKEN = {"voice", "noise", "heard", "spoke_ago"}
 _COUNT = {"with", "is", "within", "stays"}
 
+PEOPLE_SAY = ("yes", "no", "stop", "up", "down", "left", "on", "off", "go")
+"""The words of which there are recordings of real people."""
+
 VERBS: dict[str, set[str]] = {
     # to the voice
     "say": _ANSWER | _DEVICE | _SPOKEN,
@@ -64,6 +67,7 @@ VERBS: dict[str, set[str]] = {
     "record": _COUNT,
     "lamp": {"is", "within", "stays"},
     "orders": {"is", "within", "stays"},
+    "people_answer": {"clips", "at_least", "at_most"},
     "people": {"understood_as", "at_least"},
     # trouble
     "kill": set(),
@@ -92,7 +96,8 @@ VALUES: dict[str, tuple[str, ...]] = {
     "lose": (LOSE_REQUEST, LOSE_ANSWER),
     "press": ("yes", "no", "stop"),
     "damage": ("facts", "newest turn", "newest record", "recorder", "journal"),
-    "people": ("yes", "no", "stop"),
+    "people": PEOPLE_SAY,
+    "people_answer": PEOPLE_SAY,
     "count": tuple(THINGS),
     "app": ("open", *GESTURES),
     "app_is": ("speaking", "silent", "listening", "deaf"),

@@ -187,7 +187,7 @@ steps = [
   { news = 30 },
   { press = "yes", within = 200 },
   { model = "down" },
-  { say = "What did we decide about the opening?", voice = "af_heart", never = ["found no", "no decision"], within = 60 },
+  { type = "What did we decide about the opening?", agents = ["meetings"], never = ["found no", "no decision"], within = 60 },
 ]
 
 [[scenario]]

@@ -15,12 +15,14 @@ import urllib.error
 import urllib.request
 from collections import Counter
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
 from proving_ground.devices import DeviceSteps
 from proving_ground.judging import judge_talk, judge_text
 from proving_ground.lab import Lab
-from proving_ground.phone import Phone, Reply, Talk, turn_of_news
+from proving_ground.phone import Phone, PhoneError, Reply, Talk, turn_of_news
 from proving_ground.scenario import Scenario, Step
 from proving_ground.sound import VOICES, Sound, SoundError
 from proving_ground.world import count
@@ -380,10 +382,7 @@ class Stage(DeviceSteps):
         Not our computer voices: alone, such a short word is said badly by them, and another recogniser hears the same
         wrong words. That would judge the mouth and not the ears.
         """
-        folder = self.sound.folder.with_name("people") / word
-        clips = sorted(folder.glob("*.wav"))
-        if not clips:
-            raise SoundError(f"no recordings in {folder}; tools/take_real_words.py puts them there")
+        clips = self._clips(word)
         ears = Sound(f"http://127.0.0.1:{self.lab.links['speech'].port}", self.sound.folder)
         pattern = re.compile(options["understood_as"], re.IGNORECASE)
         heard = [ears.heard(clip.read_bytes()).strip(" .,!?") for clip in clips]
@@ -392,6 +391,40 @@ class Stage(DeviceSteps):
         if right >= options.get("at_least", len(clips)):
             return []
         return [f"{word!r} was understood from {right} of {len(clips)} people; the others: {dict(wrong)}"]
+
+    def _clips(self, word: str) -> list[Path]:
+        folder = self.sound.folder.with_name("people") / word
+        clips = sorted(folder.glob("*.wav"))
+        if not clips:
+            raise SoundError(f"no recordings in {folder}; tools/take_real_words.py puts them there")
+        return clips
+
+    def _people_answer(self, word: str, options: dict[str, Any]) -> list[str]:
+        """The voice asks "Switch on the ceiling fan?", hears a real person say `word`, and so many times over. Counts
+        how often the fan was switched on."""
+        clips = self._clips(word)[: options.get("clips", 20)]
+        ask = self.sound.recording("Turn on the ceiling fan.", "af_heart", "quiet")
+
+        def answered(number: int) -> tuple[str, bool]:
+            phone = self.phone.as_device(f"{word}-{number}", f"{word}-{number}")
+            asked = phone.follow(phone.hear(ask).json["id"], LONGEST_ANSWER)
+            if not (asked.turn.get("confirm") or {}).get("id"):
+                raise PhoneError(f"the voice did not ask about the fan: {asked.turn.get('text')!r}")
+            reply = phone.hear(
+                clips[number].read_bytes(), spoke_seconds=0.0
+            )  # after the question, not over it
+            talk = phone.follow(reply.json["id"], LONGEST_ANSWER)
+            return str(talk.turn["heard"]), "fan is on" in talk.turn["text"]
+
+        with ThreadPoolExecutor(3) as threads:
+            found = list(threads.map(answered, range(len(clips))))
+        done = [heard for heard, is_on in found if is_on]
+        others = Counter(heard for heard, is_on in found if not is_on)
+        if options.get("at_least", 0) <= len(done) <= options.get("at_most", len(clips)):
+            return []
+        return [
+            f"after {word!r} the fan went on {len(done)} of {len(clips)} times {dict(Counter(done))}; else heard {dict(others)}"
+        ]
 
     # Trouble
 

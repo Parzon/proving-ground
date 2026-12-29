@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pyarrow.parquet as parquet
 
-LABELS = {0: "yes", 1: "no", 8: "stop"}
+LABELS = {0: "yes", 1: "no", 2: "up", 3: "down", 4: "left", 6: "on", 7: "off", 8: "stop", 9: "go"}
 MOST = 60
 
 
