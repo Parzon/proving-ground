@@ -100,7 +100,7 @@ def _short(text: str) -> str:
 
 def _measured(results: Sequence[Result]) -> list[str]:
     lines = [_busy(results)]
-    for how, words in (("at once", "without the model"), ("model", "with the model")):
+    for how, words in (("at once", "agent chosen at once"), ("model", "agent chosen by the model")):
         times = [(first, answer) for result in results for kind, first, answer in result.times if kind == how]
         if times:
             first, answer = median(t[0] for t in times), median(t[1] for t in times)
